@@ -23,6 +23,7 @@ body{margin:0;background:light-dark(#f4f0ed,#161413);display:grid;min-height:100
 #prisma .bar{margin:8px -12px 10px 0}
 #prisma .title{font-size:26px;font-weight:600;gap:6px}
 #prisma .title span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#prisma .bar .total{background:rgb(255 255 255 / 10%);border-radius:999px;flex:none;white-space:nowrap;padding:4px 10px;font-size:12px}
 #prisma .chevron{display:block;width:10px;height:10px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);margin:0 7px;flex:none}
 #prisma .bar .more{font-size:24px}
 #prisma .ico{width:48px;justify-content:center}
@@ -94,7 +95,7 @@ body{margin:0;background:light-dark(#f4f0ed,#161413);display:grid;min-height:100
 </style>
 <div class="top">
 <div class="flex status">21:08<svg viewBox="0 0 64 16" fill="currentColor"><path d="M1 5Q10 -2 19 5L10 15ZM22 14L35 2V14Z"/><rect x="41" y="2" width="21" height="12" rx="3" fill="none" stroke="currentColor"/><rect x="43" y="4" width="14" height="8" rx="1"/></svg></div>
-<div class="flex bar"><button class="wide title"><span></span><i class="chevron" aria-hidden="true"></i></button><button class="ico more" aria-label="Действия списка">⋮</button></div>
+<div class="flex bar"><button class="wide title"><span></span><i class="chevron" aria-hidden="true"></i></button><span class="total"></span><button class="ico more" aria-label="Действия списка">⋮</button></div>
 <form autocomplete="off" class="flex entry"><input autocapitalize="sentences" placeholder="Найти или добавить" aria-label="Найти или добавить" maxlength="80"><button hidden class="ico clear" type="button" aria-label="Отменить ввод">×</button><button hidden class="ico add" aria-label="Добавить">＋</button></form>
 </div>
 <div class="wide rows"></div>
@@ -371,6 +372,7 @@ function tap(button){
 function render(){
  document.documentElement.lang=en?'en':'ru'
  q('.title span').textContent=l.name
+ q('.bar .total').textContent=tr('Всего ','Total ')+(l.a.length+l.b.length)
  q('.toast button').textContent=tr('Вернуть','Undo')
  entry.placeholder=tr('Найти или добавить','Find or add')
  entry.setAttribute('aria-label',entry.placeholder)
@@ -465,7 +467,7 @@ q('.title').onclick=()=>{
    },x===l?'sel':'')
    const text=el(choice,'div','wide')
    el(text,'div','',x.name)
-   el(text,'small','',tr('Купить ','To buy ')+x.a.length+' · '+tr('Отмечено ','Checked ')+x.b.length)
+   el(text,'small','',tr('Купить ','To buy ')+x.a.length+' · '+tr('Отмечено ','Checked ')+x.b.length+' · '+tr('Всего ','Total ')+(x.a.length+x.b.length))
  })
 }
 veil.onclick=e=>{if(e.target===veil)close()}

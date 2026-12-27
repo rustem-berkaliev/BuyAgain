@@ -2,6 +2,7 @@
     <string name="shopping">Покупки</string>
     <string name="buy">Купить</string>
     <string name="checked">Отмечено</string>
+    <string name="total_count">Всего %1$d</string>
     <string name="find">Найти или добавить</string>
     <string name="clear">Очистить</string>
     <string name="add">Добавить</string>

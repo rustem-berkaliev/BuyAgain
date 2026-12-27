@@ -132,7 +132,7 @@ private fun Shopping(model: ListsModel) {
                         selected = list.info.id == info.id,
                         icon = list.info.icon,
                         supporting = str(R.string.list_counts, str(R.string.buy), list.items.size - checked,
-                            str(R.string.checked), checked)
+                            str(R.string.checked), checked, str(R.string.total_count, list.items.size))
                     ) { select(list.info.id) }
                 }
                 Choice(str(R.string.newlist)) { panel = Panel.NEW }

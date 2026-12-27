@@ -90,6 +90,15 @@ fun Products(basket: Basket, model: ListsModel, lists: () -> Unit, menu: () -> U
                         stroke, StrokeCap.Round)
                 }
             }
+            Text(
+                str(R.string.total_count, basket.items.size),
+                Modifier.padding(start = 8.dp)
+                    .background(Color.White.copy(alpha = 0.1f), CircleShape)
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                color = Color.White,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1
+            )
             val label = str(R.string.menu)
             IconButton(menu,Modifier.semantics { contentDescription = label }) {
                 Canvas(Modifier.size(24.dp)) {
