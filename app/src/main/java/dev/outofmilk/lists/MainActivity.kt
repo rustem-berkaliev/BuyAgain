@@ -219,7 +219,14 @@ private fun Shopping(model: ListsModel) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Sheet(close: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    val dark = isSystemInDarkTheme()
+    val sheetColor = if (dark) Color(0xff392d32) else BottomSheetDefaults.ContainerColor
+    ModalBottomSheet(
+        onDismissRequest = close,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = sheetColor,
+        contentColor = if (dark) MaterialTheme.colorScheme.onSurface else contentColorFor(sheetColor)
+    ) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),content = content)
     }

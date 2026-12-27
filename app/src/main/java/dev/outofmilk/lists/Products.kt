@@ -4,6 +4,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -17,6 +18,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource as str
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.ImeAction
@@ -61,6 +63,7 @@ fun Products(basket: Basket, model: ListsModel, lists: () -> Unit, menu: () -> U
     }
 
     val statusBars = WindowInsets.statusBars
+    val searchBackground = if (dark) Color(0xff4b3a40) else Color.Unspecified
     Column(Modifier.fillMaxWidth().background(if (dark) Color(0xff55292e) else Color(0xff793538))
         .drawBehind {
             val statusBarHeight = statusBars.getTop(this).toFloat().coerceAtMost(size.height)
@@ -102,7 +105,12 @@ fun Products(basket: Basket, model: ListsModel, lists: () -> Unit, menu: () -> U
             scope.launch { state.scrollToItem(0) }
         },Modifier.fillMaxWidth().padding(horizontal = 16.dp),singleLine = true,placeholder = { Text(str(R.string.find)) },
             shape = MaterialTheme.shapes.large,
-            colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent,unfocusedIndicatorColor = Color.Transparent),
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = searchBackground,
+                unfocusedContainerColor = searchBackground,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent
+            ),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { submit() }),
             trailingIcon = if (query.isEmpty()) null else ({
@@ -140,9 +148,11 @@ fun Products(basket: Basket, model: ListsModel, lists: () -> Unit, menu: () -> U
                 Row(Modifier.fillMaxWidth().background(bg).padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Text(str(if (done) R.string.checked else R.string.buy),color = tone,style = MaterialTheme.typography.titleMedium)
-                    Text(if (term.isEmpty()) all.size.toString() else str(R.string.count,visible.size,all.size),
-                        Modifier.padding(start = 8.dp).background(tone,MaterialTheme.shapes.large)
-                            .padding(horizontal = 8.dp,vertical = 2.dp),color = bg,fontSize = 13.sp)
+                    SectionCount(
+                        text = if (term.isEmpty()) all.size.toString() else str(R.string.count, visible.size, all.size),
+                        textColor = bg,
+                        background = tone
+                    )
                     Spacer(Modifier.weight(1f))
                     TextButton({ sorting = done }) { Text("⇅ " + str(order.label()),color = tone) }
                 }
@@ -241,6 +251,23 @@ fun Products(basket: Basket, model: ListsModel, lists: () -> Unit, menu: () -> U
                 old.copy(items = old.items.mapNotNull { if (it.id == draft.id) updated else it })
             }
         }
+    }
+}
+
+@Composable
+private fun SectionCount(text: String, textColor: Color, background: Color) {
+    val singleDigit = text.singleOrNull()?.isDigit() == true
+    val lineHeight = 18.sp
+    val diameter = with(LocalDensity.current) { lineHeight.toDp() } + 6.dp
+    val size = if (singleDigit) Modifier.size(diameter) else Modifier.heightIn(min = diameter)
+    Box(
+        Modifier.padding(start = 8.dp)
+            .then(size)
+            .background(background, CircleShape)
+            .padding(horizontal = if (singleDigit) 0.dp else 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, color = textColor, fontSize = 13.sp, lineHeight = lineHeight)
     }
 }
 

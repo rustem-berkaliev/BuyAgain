@@ -27,6 +27,7 @@ body{margin:0;background:light-dark(#f4f0ed,#161413);display:grid;min-height:100
 #prisma .bar .more{font-size:24px}
 #prisma .ico{width:48px;justify-content:center}
 #prisma form{background:var(--bg);color:var(--ink);border-radius:16px;padding:2px 3px 2px 16px;gap:0}
+#prisma .entry{background:light-dark(var(--bg),#4b3a40)}
 #prisma input{flex:1;height:48px}
 #prisma input::placeholder{color:var(--sub)}
 #prisma .add{background:var(--wine);color:#fff;border-radius:14px}
@@ -40,7 +41,7 @@ body{margin:0;background:light-dark(#f4f0ed,#161413);display:grid;min-height:100
 #prisma .navline{height:40px;justify-content:space-evenly;color:var(--sub)}
 #prisma .navline svg{width:19px}
 #prisma .veil{position:absolute;inset:0;background:#160b0d66;display:flex;align-items:flex-end}
-#prisma .sheet{background:var(--bg);border-radius:26px 26px 0 0;width:100%;padding:10px 16px 0;max-height:92%;overflow:auto}
+#prisma .sheet{background:light-dark(var(--bg),#392d32);border-radius:26px 26px 0 0;width:100%;padding:10px 16px 0;max-height:92%;overflow:auto}
 #prisma .sheet:before{content:'';display:block;width:36px;height:4px;background:var(--sub);opacity:.4;border-radius:5px;margin:0 auto 7px}
 #prisma .sheet button{padding:0 12px;width:100%;border-radius:14px}
 #prisma .sheet .ico{width:48px}
@@ -54,7 +55,8 @@ body{margin:0;background:light-dark(#f4f0ed,#161413);display:grid;min-height:100
 #prisma .rows section{--surface:light-dark(#e6f2e8,#1d342b);--tone:light-dark(#226044,#99dcbf);--text:light-dark(#203b2e,#e3f5e9);--rule:light-dark(#cddfd2,#365348);background:var(--surface);margin:0 -18px;padding:0 18px 10px}
 #prisma .rows section.checked{--surface:light-dark(#f2e5d9,#382b24);--tone:light-dark(#784929,#f1c49e);--text:light-dark(#523b2f,#f4e3d6);--rule:light-dark(#e2cfc0,#584437)}
 #prisma .rows .section{background:var(--surface);color:var(--tone)}
-#prisma .rows b{background:var(--tone);color:var(--surface)}
+#prisma .rows b{background:var(--tone);color:var(--surface);display:inline-flex;align-items:center;justify-content:center;min-block-size:1.85em;padding:0 8px;border-radius:999px;font-size:.8125rem;line-height:1.35}
+#prisma .rows b.single{inline-size:1.85em;block-size:1.85em;padding:0;flex:none}
 #prisma .rows .item{color:var(--text)}
 #prisma .rows .item:has(+ .item)::after,#prisma .sortable:has(+ .sortable)::after{content:"";position:absolute;bottom:0;left:46px;right:8px;height:1px;background:var(--rule);pointer-events:none}
 #prisma .rows .item svg,#prisma .rows .groupname,#prisma .rows section .caption,#prisma .rows small{color:var(--tone)}
@@ -396,7 +398,7 @@ function render(){
    const matches=items.filter(x=>[x.name,x.group,x.note].some(v=>key(v).includes(term)))
    const section=el(rows,'section',i?'checked':'')
    const header=el(section,'div','flex section',i?tr('Отмечено','Checked'):tr('Купить','To buy'))
-   el(header,'b','',term?matches.length+tr(' из ',' of ')+items.length:items.length)
+   el(header,'b',!term && items.length<10?'single':'',term?matches.length+tr(' из ',' of ')+items.length:items.length)
    const label=header.firstChild.textContent
    const sort=btn(header,'sort',modes(i).find(([id])=>id===mode)[1],()=>sorting(i,label))
    sort.setAttribute('aria-label',tr('Сортировка · ','Sort · ')+label+' · '+sort.textContent)
