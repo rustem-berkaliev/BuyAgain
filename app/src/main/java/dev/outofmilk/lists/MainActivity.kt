@@ -109,12 +109,14 @@ private fun Shopping(model: ListsModel) {
                 Products(current,model,{ panel = Panel.LISTS },{ panel = Panel.MENU })
             }
         }
-        undo?.let { before ->
+        undo?.let { offer ->
             Snackbar(action = {
-                TextButton(onClick = { model.save(before) }) {
+                TextButton(onClick = model::undoChange) {
                     Text(str(R.string.undo),color = MaterialTheme.colorScheme.inversePrimary)
                 }
-            }) { Text(str(R.string.changed)) }
+            }) {
+                Text(str(R.string.undo_countdown, str(R.string.changed), offer.secondsLeft))
+            }
         }
     }
     val p = panel ?: return
@@ -123,8 +125,15 @@ private fun Shopping(model: ListsModel) {
         when (p) {
             Panel.LISTS -> {
                 Heading(str(R.string.lists))
-                lists.forEach { x ->
-                    Choice(x.info.name + " · " + x.items.count { !it.done },x.info.id == info.id, x.info.icon) { select(x.info.id) }
+                lists.forEach { list ->
+                    val checked = list.items.count { it.done }
+                    Choice(
+                        list.info.name,
+                        selected = list.info.id == info.id,
+                        icon = list.info.icon,
+                        supporting = str(R.string.list_counts, str(R.string.buy), list.items.size - checked,
+                            str(R.string.checked), checked)
+                    ) { select(list.info.id) }
                 }
                 Choice(str(R.string.newlist)) { panel = Panel.NEW }
             }
@@ -220,14 +229,23 @@ fun Sheet(close: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
 fun Heading(text: String) = Text(text,style = MaterialTheme.typography.titleLarge)
 
 @Composable
-fun Choice(label: String, selected: Boolean = false, icon: ListIcon? = null, click: () -> Unit) {
+fun Choice(
+    label: String,
+    selected: Boolean = false,
+    icon: ListIcon? = null,
+    supporting: String? = null,
+    click: () -> Unit
+) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
         .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
         .clickable(onClick = click).padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) ListGlyph(icon)
-        Text(label, Modifier.weight(1f))
+        Column(Modifier.weight(1f)) {
+            Text(label)
+            if (supporting != null) Text(supporting, style = MaterialTheme.typography.bodySmall)
+        }
         if (selected) Text("✓")
     }
 }

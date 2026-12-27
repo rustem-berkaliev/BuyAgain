@@ -1,6 +1,7 @@
 package dev.outofmilk.lists
 
 import android.app.Application
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room.*
@@ -58,24 +59,44 @@ class Repository(private val dao: ListsDao, private val defaultName: String) {
     suspend fun delete(basket: Basket) = dao.delete(basket.info)
 }
 
+data class UndoOffer(val before: Basket, val expiresAt: Long, val secondsLeft: Int)
+
 class ListsModel(private val repo: Repository) : ViewModel() {
     val lists = repo.lists.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     private val lock = Mutex()
     private val pending = mutableMapOf<String,Basket>()
-    private val _undo = MutableStateFlow<Basket?>(null)
+    private val _undo = MutableStateFlow<UndoOffer?>(null)
     val undo = _undo.asStateFlow()
     private var timeout: Job? = null
 
     fun dismiss() {
         timeout?.cancel()
+        timeout = null
         _undo.value = null
+    }
+
+    fun undoChange() {
+        val offer = _undo.value ?: return
+        if (SystemClock.elapsedRealtime() < offer.expiresAt) save(offer.before)
+        else dismiss()
     }
 
     fun save(basket: Basket, previous: Basket? = null) {
         dismiss()
         if (previous != null) {
-            _undo.value = previous
-            timeout = viewModelScope.launch { delay(5000); dismiss() }
+            val durationSeconds = 5
+            val expiresAt = SystemClock.elapsedRealtime() + durationSeconds * 1000L
+            _undo.value = UndoOffer(previous, expiresAt, durationSeconds)
+            timeout = viewModelScope.launch {
+                while (true) {
+                    val remainingMillis = expiresAt - SystemClock.elapsedRealtime()
+                    if (remainingMillis <= 0) break
+                    val seconds = ((remainingMillis + 999) / 1000).toInt()
+                    _undo.value = UndoOffer(previous, expiresAt, seconds)
+                    delay(remainingMillis - (seconds - 1) * 1000L)
+                }
+                dismiss()
+            }
         }
         pending[basket.info.id] = basket
         viewModelScope.launch { lock.withLock { repo.save(basket) } }

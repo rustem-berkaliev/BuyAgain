@@ -19,6 +19,7 @@
     <string name="cancel">Отмена</string>
     <string name="undo">Вернуть</string>
     <string name="changed">Список изменён</string>
+    <string name="undo_countdown">%1$s · %2$d с</string>
     <string name="empty">Пока пусто</string>
     <string name="missing">Совпадений нет</string>
     <string name="asc">А–Я</string>

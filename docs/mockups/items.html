@@ -17,12 +17,14 @@ body{margin:0;background:light-dark(#f4f0ed,#161413);display:grid;min-height:100
 #prisma [hidden]{display:none!important}
 #prisma svg{width:22px;height:22px;flex:none}
 #prisma .wide{flex:1;min-width:0}
-#prisma .top{background:var(--wine);color:#fff9f6;padding:10px 16px 16px}
-#prisma .status{font-size:13px;font-weight:600;justify-content:space-between;padding:0 7px}
+#prisma .top{background:var(--wine);color:#fff9f6;padding:0 16px 16px}
+#prisma .status{font-size:13px;font-weight:600;justify-content:space-between;margin:0 -16px;padding:10px 23px 0;background:rgb(0 0 0 / 12%)}
 #prisma .status svg{width:64px;height:16px}
-#prisma .bar{margin:8px 0 10px 4px}
+#prisma .bar{margin:8px -12px 10px 0}
 #prisma .title{font-size:26px;font-weight:600;gap:6px}
 #prisma .title span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#prisma .chevron{display:block;width:10px;height:10px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);margin:0 7px;flex:none}
+#prisma .bar .more{font-size:24px}
 #prisma .ico{width:48px;justify-content:center}
 #prisma form{background:var(--bg);color:var(--ink);border-radius:16px;padding:2px 3px 2px 16px;gap:0}
 #prisma input{flex:1;height:48px}
@@ -90,11 +92,11 @@ body{margin:0;background:light-dark(#f4f0ed,#161413);display:grid;min-height:100
 </style>
 <div class="top">
 <div class="flex status">21:08<svg viewBox="0 0 64 16" fill="currentColor"><path d="M1 5Q10 -2 19 5L10 15ZM22 14L35 2V14Z"/><rect x="41" y="2" width="21" height="12" rx="3" fill="none" stroke="currentColor"/><rect x="43" y="4" width="14" height="8" rx="1"/></svg></div>
-<div class="flex bar"><button class="wide title"><span></span>⌄</button><button class="ico more" aria-label="Действия списка">⋮</button></div>
+<div class="flex bar"><button class="wide title"><span></span><i class="chevron" aria-hidden="true"></i></button><button class="ico more" aria-label="Действия списка">⋮</button></div>
 <form autocomplete="off" class="flex entry"><input autocapitalize="sentences" placeholder="Найти или добавить" aria-label="Найти или добавить" maxlength="80"><button hidden class="ico clear" type="button" aria-label="Отменить ввод">×</button><button hidden class="ico add" aria-label="Добавить">＋</button></form>
 </div>
 <div class="wide rows"></div>
-<div class="flex toast" hidden><span role="status"></span><button>Вернуть</button></div>
+<div class="flex toast" hidden><span role="status"></span><time></time><button>Вернуть</button></div>
 <div class="veil" hidden><div class="sheet" role="dialog" aria-modal="true"></div></div>
 <script>
 (()=>{
@@ -128,13 +130,25 @@ function undo(msg){
  const snapshot=structuredClone([l.a,l.b,l.modes,l.manual])
  const scroll=rows.scrollTop
  const action=q('.toast button')
+ const countdown=q('.toast time')
+ const deadline=performance.now()+5000
  action.hidden=false
+ countdown.hidden=false
  toast.hidden=false
  q('.toast span').textContent=msg
  clearTimeout(timer)
- timer=setTimeout(()=>toast.hidden=true,5000)
+ function tick(){
+   if(toast.hidden)return
+   const remaining=deadline-performance.now()
+   if(remaining<=0){toast.hidden=true;return}
+   const seconds=Math.ceil(remaining/1000)
+   countdown.textContent=seconds+tr(' с',' s')
+   timer=setTimeout(tick,remaining-(seconds-1)*1000)
+ }
+ tick()
  action.onclick=()=>{
-   if(toast.hidden || owner!==l)return
+   if(toast.hidden || owner!==l || performance.now()>=deadline)return
+   clearTimeout(timer)
    ;[l.a,l.b,l.modes,l.manual]=snapshot
    toast.hidden=true
    render()
@@ -247,6 +261,7 @@ function add(item,fromCatalog=false){
    toast.hidden=false
    q('.toast span').textContent=tr('Уже в «Купить»','Already on the list')
    q('.toast button').hidden=true
+   q('.toast time').hidden=true
    timer=setTimeout(()=>toast.hidden=true,2500)
  }else{
    undo(existing?tr('Возвращено в «Купить»','Moved to To buy'):tr('Товар добавлен','Item added'))
@@ -437,14 +452,19 @@ q('.more').onclick=()=>{
 }
 q('.title').onclick=()=>{
  open(tr('Мои списки','My lists'))
- lists.forEach(x=>btn(sheet,x===l?'check':null,x.name+' · '+x.a.length,()=>{
-   close()
-   if(x===l)return
-   l=x
-   entry.value=''
-   render()
-   rows.scrollTop=0
- },x===l?'sel':''))
+ lists.forEach(x=>{
+   const choice=btn(sheet,x===l?'check':null,null,()=>{
+     close()
+     if(x===l)return
+     l=x
+     entry.value=''
+     render()
+     rows.scrollTop=0
+   },x===l?'sel':'')
+   const text=el(choice,'div','wide')
+   el(text,'div','',x.name)
+   el(text,'small','',tr('Купить ','To buy ')+x.a.length+' · '+tr('Отмечено ','Checked ')+x.b.length)
+ })
 }
 veil.onclick=e=>{if(e.target===veil)close()}
 root.onkeydown=e=>{if(e.key==='Escape'&&!veil.hidden)close()}

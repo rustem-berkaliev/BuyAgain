@@ -11,8 +11,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource as str
@@ -58,26 +60,47 @@ fun Products(basket: Basket, model: ListsModel, lists: () -> Unit, menu: () -> U
         else add(exact.firstOrNull() ?: Item(listId = info.id,name = term))
     }
 
+    val statusBars = WindowInsets.statusBars
     Column(Modifier.fillMaxWidth().background(if (dark) Color(0xff55292e) else Color(0xff793538))
+        .drawBehind {
+            val statusBarHeight = statusBars.getTop(this).toFloat().coerceAtMost(size.height)
+            drawRect(Color.Black.copy(alpha = 0.12f), size = Size(size.width, statusBarHeight))
+        }
         .statusBarsPadding().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-        .padding(start = 16.dp,end = 16.dp,bottom = 14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        .padding(bottom = 14.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).clickable(onClick = lists).padding(vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ListGlyph(info.icon, tint = Color.White)
                 Text(info.name, Modifier.weight(1f, fill = false), color = Color.White,
                     fontSize = 25.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("▾", color = Color.White)
+                Canvas(Modifier.size(24.dp)) {
+                    val halfWidth = 6.dp.toPx()
+                    val halfHeight = 3.dp.toPx()
+                    val tip = Offset(center.x, center.y + halfHeight)
+                    val stroke = 2.dp.toPx()
+                    drawLine(Color.White, Offset(center.x - halfWidth, center.y - halfHeight), tip,
+                        stroke, StrokeCap.Round)
+                    drawLine(Color.White, tip, Offset(center.x + halfWidth, center.y - halfHeight),
+                        stroke, StrokeCap.Round)
+                }
             }
             val label = str(R.string.menu)
-            IconButton(menu,Modifier.semantics { contentDescription = label }) { Text("⋮",color = Color.White,fontSize = 26.sp) }
+            IconButton(menu,Modifier.semantics { contentDescription = label }) {
+                Canvas(Modifier.size(24.dp)) {
+                    for (step in -1..1) {
+                        drawCircle(Color.White, 2.dp.toPx(), Offset(center.x, center.y + step * 6.dp.toPx()))
+                    }
+                }
+            }
         }
         TextField(query,{
             query = it
             already = false
             scope.launch { state.scrollToItem(0) }
-        },Modifier.fillMaxWidth(),singleLine = true,placeholder = { Text(str(R.string.find)) },
+        },Modifier.fillMaxWidth().padding(horizontal = 16.dp),singleLine = true,placeholder = { Text(str(R.string.find)) },
             shape = MaterialTheme.shapes.large,
             colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent,unfocusedIndicatorColor = Color.Transparent),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
@@ -88,7 +111,7 @@ fun Products(basket: Basket, model: ListsModel, lists: () -> Unit, menu: () -> U
                     Symbol("+",str(R.string.add)) { submit() }
                 }
             }))
-        if (already) Text(str(R.string.duplicate),color = Color.White)
+        if (already) Text(str(R.string.duplicate),Modifier.padding(horizontal = 16.dp),color = Color.White)
     }
     LazyColumn(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),state = state) {
         if (term.isNotEmpty()) item {
