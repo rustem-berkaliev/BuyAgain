@@ -1,0 +1,331 @@
+package dev.outofmilk.lists
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource as str
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+
+private data class DragPreview(val id: String, val offset: Float, val target: String?)
+
+@Composable
+fun Products(basket: Basket, model: ListsModel, lists: () -> Unit, menu: () -> Unit) {
+    var query by rememberSaveable { mutableStateOf("") }
+    var editor by remember { mutableStateOf<Item?>(null) }
+    var choose by remember { mutableStateOf(false) }
+    var sorting by remember { mutableStateOf<Boolean?>(null) }
+    var already by remember { mutableStateOf(false) }
+    var drag by remember { mutableStateOf<DragPreview?>(null) }
+    val state = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val dark = isSystemInDarkTheme()
+    val info = basket.info
+    val term = query.trim()
+    val exact = basket.exact(term)
+    val groups = basket.items.map { it.group }.filter { it.isNotBlank() }.distinct().sorted()
+    fun reset() {
+        query = ""
+        choose = false
+        scope.launch { state.scrollToItem(0) }
+    }
+    fun add(item: Item) {
+        if (basket.items.contains(item) && !item.done) already = true
+        else model.change(basket) { it.prepend(listOf(item)) }
+        reset()
+    }
+    fun submit() {
+        if (term.isEmpty()) return
+        if (exact.size > 1) choose = true
+        else add(exact.firstOrNull() ?: Item(listId = info.id,name = term))
+    }
+
+    Column(Modifier.fillMaxWidth().background(if (dark) Color(0xff55292e) else Color(0xff793538))
+        .statusBarsPadding().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+        .padding(start = 16.dp,end = 16.dp,bottom = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).clickable(onClick = lists).padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ListGlyph(info.icon, tint = Color.White)
+                Text(info.name, Modifier.weight(1f, fill = false), color = Color.White,
+                    fontSize = 25.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("▾", color = Color.White)
+            }
+            val label = str(R.string.menu)
+            IconButton(menu,Modifier.semantics { contentDescription = label }) { Text("⋮",color = Color.White,fontSize = 26.sp) }
+        }
+        TextField(query,{
+            query = it
+            already = false
+            scope.launch { state.scrollToItem(0) }
+        },Modifier.fillMaxWidth(),singleLine = true,placeholder = { Text(str(R.string.find)) },
+            shape = MaterialTheme.shapes.large,
+            colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent,unfocusedIndicatorColor = Color.Transparent),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { submit() }),
+            trailingIcon = if (query.isEmpty()) null else ({
+                Row {
+                    Symbol("×",str(R.string.clear)) { reset() }
+                    Symbol("+",str(R.string.add)) { submit() }
+                }
+            }))
+        if (already) Text(str(R.string.duplicate),color = Color.White)
+    }
+    LazyColumn(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),state = state) {
+        if (term.isNotEmpty()) item {
+            Surface {
+                Column {
+                    val name = term.substringBeforeLast(" #","").trim()
+                    if (name.isNotEmpty()) groups.filter { it.key().startsWith(term.substringAfterLast(" #").key()) }
+                        .take(4).forEach { group ->
+                            Choice("$name · $group") { editor = Item(listId = info.id,name = name,group = group) }
+                        }
+                    Choice(str(if (exact.isEmpty()) R.string.details else R.string.another)) {
+                        editor = Item(listId = info.id,name = term)
+                    }
+                }
+            }
+        }
+        for (done in listOf(false,true)) {
+            val bg = if (done) (if (dark) Color(0xff382b24) else Color(0xfff2e5d9))
+                else if (dark) Color(0xff1d342b) else Color(0xffe6f2e8)
+            val tone = if (done) (if (dark) Color(0xfff1c49e) else Color(0xff784929))
+                else if (dark) Color(0xff99dcbf) else Color(0xff226044)
+            val all = basket.section(done)
+            val visible = all.filter { it.matches(term) }
+            val order = if (done) info.checked else info.buy
+            stickyHeader(key = "header-$done") {
+                Row(Modifier.fillMaxWidth().background(bg).padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(str(if (done) R.string.checked else R.string.buy),color = tone,style = MaterialTheme.typography.titleMedium)
+                    Text(if (term.isEmpty()) all.size.toString() else str(R.string.count,visible.size,all.size),
+                        Modifier.padding(start = 8.dp).background(tone,MaterialTheme.shapes.large)
+                            .padding(horizontal = 8.dp,vertical = 2.dp),color = bg,fontSize = 13.sp)
+                    Spacer(Modifier.weight(1f))
+                    TextButton({ sorting = done }) { Text("⇅ " + str(order.label()),color = tone) }
+                }
+            }
+            if (visible.isEmpty()) item {
+                Text(str(if (term.isEmpty()) R.string.empty else R.string.missing),
+                    Modifier.fillMaxWidth().background(bg).padding(18.dp),color = tone)
+            }
+            visible.forEachIndexed { index,product ->
+                if (order == Order.GROUP && visible.getOrNull(index-1)?.group != product.group) {
+                    item { Text(product.group.ifEmpty { str(R.string.none) },
+                        Modifier.fillMaxWidth().background(bg).padding(16.dp,6.dp),color = tone) }
+                }
+                item(key = product.id) {
+                    val next = visible.getOrNull(index + 1)
+                    val divider = next != null && (order != Order.GROUP || next.group == product.group)
+                    val lifted = drag?.id == product.id
+                    val destination = !lifted && drag?.target == product.id
+                    val insertAfter = destination && drag?.offset?.let { it > 0 } == true
+                    Row(Modifier.fillMaxWidth()
+                        .zIndex(if (lifted) 1f else 0f)
+                        .graphicsLayer {
+                            translationY = if (lifted) drag?.offset ?: 0f else 0f
+                            shadowElevation = if (lifted) 6.dp.toPx() else 0f
+                        }
+                        .background(bg)
+                        .drawBehind {
+                            val start = 54.dp.toPx()
+                            val end = size.width - 16.dp.toPx()
+                            if (divider) drawLine(tone.copy(alpha = 0.22f),
+                                Offset(start, size.height - 0.5f), Offset(end, size.height - 0.5f))
+                            if (destination) {
+                                val width = 2.dp.toPx()
+                                val y = if (insertAfter) size.height - width / 2 else width / 2
+                                drawLine(tone, Offset(start, y), Offset(end, y), width)
+                            }
+                        }
+                        .padding(horizontal = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(48.dp).semantics {
+                            contentDescription = product.name
+                            toggleableState = androidx.compose.ui.state.ToggleableState(done)
+                        }.combinedClickable(role = Role.Checkbox, onLongClick = {}, onClick = {
+                            if (done && term.isNotEmpty()) add(product)
+                            else model.change(basket) { it.toggle(product) }
+                        }), contentAlignment = Alignment.Center) {
+                            Checkbox(done,null,colors = CheckboxDefaults.colors(
+                                checkedColor = tone,uncheckedColor = tone,checkmarkColor = bg))
+                        }
+                        Column(Modifier.weight(1f).heightIn(min = 54.dp)
+                            .combinedClickable(onLongClick = {}, onClick = { editor = product })
+                            .padding(vertical = 6.dp),verticalArrangement = Arrangement.Center) {
+                            Text(product.name,color = if (dark) Color.White else Color(0xff292323),fontSize = 17.sp)
+                            if (product.note.isNotEmpty()) Text(product.note,color = tone,fontSize = 14.sp,
+                                maxLines = 1,overflow = TextOverflow.Ellipsis)
+                            if (!done && term.isNotEmpty()) Text(str(R.string.duplicate),color = tone,fontSize = 13.sp)
+                        }
+                        if (!done && term.isEmpty() && all.size > 1) {
+                            Grip(index, all, state, tone, { drag = it }) { target ->
+                                val moved = all.toMutableList()
+                                moved.add(target,moved.removeAt(index))
+                                model.change(basket,false) { it.manual(moved) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    sorting?.let { done ->
+        Sheet({ sorting = null }) {
+            Heading(str(if (done) R.string.checked else R.string.buy))
+            listOf(Order.ASC,Order.DESC,if (done) Order.GROUP else Order.MANUAL).forEach { mode ->
+                val selected = mode == if (done) info.checked else info.buy
+                Choice(str(mode.label()),selected) {
+                    if (!selected) model.change(basket) { it.sort(done,mode) }
+                    sorting = null
+                }
+            }
+        }
+    }
+    if (choose) Sheet({ choose = false }) {
+        Heading(str(R.string.choose))
+        exact.forEachIndexed { i,v ->
+            val section = str(if (v.done) R.string.checked else R.string.buy)
+            Choice(listOf("${i+1}. ${v.name}",section,v.group,v.note).filter(String::isNotBlank).joinToString(" · ")) { add(v) }
+        }
+        Choice(str(R.string.another)) { choose = false; editor = Item(listId = info.id,name = term) }
+    }
+    editor?.let { draft ->
+        val existing = basket.items.any { it.id == draft.id }
+        Editor(draft,existing,groups,{ editor = null }) { updated ->
+            editor = null
+            if (!existing && updated != null) add(updated)
+            else model.change(basket) { old ->
+                old.copy(items = old.items.mapNotNull { if (it.id == draft.id) updated else it })
+            }
+        }
+    }
+}
+
+private fun Order.label() = when (this) {
+    Order.ASC -> R.string.asc
+    Order.DESC -> R.string.desc
+    Order.MANUAL -> R.string.manual
+    Order.GROUP -> R.string.groups
+}
+
+@Composable
+private fun Symbol(symbol: String, label: String, action: () -> Unit) {
+    IconButton(action,Modifier.semantics { contentDescription = label }) { Text(symbol,fontSize = 24.sp) }
+}
+
+@Composable
+private fun Grip(
+    index: Int,
+    items: List<Item>,
+    state: LazyListState,
+    color: Color,
+    preview: (DragPreview?) -> Unit,
+    move: (Int) -> Unit
+) {
+    val id = items[index].id
+    val currentMove by rememberUpdatedState(move)
+    val currentPreview by rememberUpdatedState(preview)
+    val up = str(R.string.up)
+    val down = str(R.string.down)
+    val label = str(R.string.move) + " " + items[index].name
+    Box(Modifier.size(48.dp).semantics {
+        contentDescription = label
+        customActions = buildList {
+            if (index > 0) add(CustomAccessibilityAction(up) { move(index - 1); true })
+            if (index < items.lastIndex) add(CustomAccessibilityAction(down) { move(index + 1); true })
+        }
+    }.pointerInput(items) {
+        val positions = items.mapIndexed { i, item -> item.id to i }.toMap()
+        var delta = 0f
+        var target = index
+        var dragging = false
+        try {
+            detectDragGestures(
+                onDragStart = {
+                    dragging = true
+                    delta = 0f
+                    target = index
+                    currentPreview(DragPreview(id, delta, null))
+                },
+                onDragCancel = {
+                    dragging = false
+                    currentPreview(null)
+                },
+                onDragEnd = {
+                    dragging = false
+                    currentPreview(null)
+                    if (target != index) currentMove(target)
+                }
+            ) { change, amount ->
+                change.consume()
+                delta += amount.y
+                val rows = state.layoutInfo.visibleItemsInfo
+                val source = rows.find { it.key == id }
+                if (source != null) {
+                    val center = source.offset + source.size / 2f + delta
+                    val nearest = rows.filter { it.key in positions }
+                        .minBy { kotlin.math.abs(it.offset + it.size / 2f - center) }
+                    val targetId = nearest.key as String
+                    target = positions.getValue(targetId)
+                    currentPreview(DragPreview(id, delta, targetId.takeUnless { it == id }))
+                }
+            }
+        } finally {
+            if (dragging) currentPreview(null)
+        }
+    }, contentAlignment = Alignment.Center) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            repeat(2) { Spacer(Modifier.size(20.dp, 2.dp).background(color, MaterialTheme.shapes.small)) }
+        }
+    }
+}
+
+@Composable
+private fun Editor(item: Item, existing: Boolean, groups: List<String>, close: () -> Unit, save: (Item?) -> Unit) {
+    var name by rememberSaveable { mutableStateOf(item.name) }
+    var group by rememberSaveable { mutableStateOf(item.group) }
+    var note by rememberSaveable { mutableStateOf(item.note) }
+    var confirm by remember { mutableStateOf(false) }
+    Sheet(close) {
+        if (confirm) {
+            Heading(str(R.string.remove) + "?")
+            Text(listOf(item.name,item.group,item.note).filter(String::isNotBlank).joinToString(" · "))
+            Choice(str(R.string.delete)) { save(null) }
+            Choice(str(R.string.cancel)) { confirm = false }
+        } else {
+            Heading(str(if (existing) R.string.edit else R.string.details))
+            Field(str(R.string.name),name) { name = it }
+            Field(str(R.string.group),group) { group = it }
+            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (group.isNotEmpty()) AssistChip({ group = "" },{ Text(str(R.string.none)) })
+                groups.forEach { g -> AssistChip({ group = g },{ Text(g) }) }
+            }
+            Field(str(R.string.note),note,true) { note = it }
+            Button(enabled = name.isNotBlank(),onClick = {
+                save(item.copy(name = name.trim(),note = note.trim(),
+                    group = groups.find { it.key() == group.key() } ?: group.trim()))
+            }) { Text(str(R.string.save)) }
+            if (existing) Choice(str(R.string.remove)) { confirm = true }
+        }
+    }
+}

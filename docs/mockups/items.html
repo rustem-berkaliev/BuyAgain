@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OutOfMilk · Prisma</title>
+<style>
+:root{color-scheme:light dark}
+body{margin:0;background:light-dark(#f4f0ed,#161413);display:grid;min-height:100dvh;place-items:center}
+</style>
+<div id="prisma">
+<style>
+#prisma{--wine:light-dark(#793538,#55292e);--ink:light-dark(#292323,#f6efeb);--sub:light-dark(#706562,#c4b8b5);--bg:light-dark(#fffcf9,#211d1d);--soft:light-dark(#f6e8e4,#483335);--line:light-dark(#eee6e1,#393131);--accent:light-dark(#86373b,#ffb4ad);--rh:56px;width:min(100%,376px);margin:auto;height:660px;border-radius:28px;overflow:hidden;position:relative;background:var(--bg);color:var(--ink);font:16px Roboto,Arial,sans-serif;box-shadow:0 6px 22px #24121124;display:flex;flex-direction:column}
+#prisma *{box-sizing:border-box}
+#prisma button,#prisma input{background:none;color:inherit;border:0;font:inherit;min-width:0;padding:0}
+#prisma button,#prisma .flex{display:flex;align-items:center;gap:12px}
+#prisma button{min-height:48px;text-align:left;overflow-wrap:anywhere}
+#prisma button:active{opacity:.64}
+#prisma [hidden]{display:none!important}
+#prisma svg{width:22px;height:22px;flex:none}
+#prisma .wide{flex:1;min-width:0}
+#prisma .top{background:var(--wine);color:#fff9f6;padding:10px 16px 16px}
+#prisma .status{font-size:13px;font-weight:600;justify-content:space-between;padding:0 7px}
+#prisma .status svg{width:64px;height:16px}
+#prisma .bar{margin:8px 0 10px 4px}
+#prisma .title{font-size:26px;font-weight:600;gap:6px}
+#prisma .title span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#prisma .ico{width:48px;justify-content:center}
+#prisma form{background:var(--bg);color:var(--ink);border-radius:16px;padding:2px 3px 2px 16px;gap:0}
+#prisma input{flex:1;height:48px}
+#prisma input::placeholder{color:var(--sub)}
+#prisma .add{background:var(--wine);color:#fff;border-radius:14px}
+#prisma b{background:var(--soft);color:var(--accent);padding:4px 9px;border-radius:12px;font-size:14px}
+#prisma .rows{position:relative;overflow:auto;padding:0 18px}
+#prisma .item{width:100%;min-height:var(--rh);position:relative;font-size:17px;gap:15px;padding:6px 3px}
+#prisma .item svg{color:var(--sub)}
+#prisma .done{color:var(--ink)}
+#prisma .done svg,#prisma .tint{color:var(--accent)}
+#prisma .caption{color:var(--sub);font-size:14px;padding:20px 2px 6px;font-weight:500}
+#prisma .navline{height:40px;justify-content:space-evenly;color:var(--sub)}
+#prisma .navline svg{width:19px}
+#prisma .veil{position:absolute;inset:0;background:#160b0d66;display:flex;align-items:flex-end}
+#prisma .sheet{background:var(--bg);border-radius:26px 26px 0 0;width:100%;padding:10px 16px 0;max-height:92%;overflow:auto}
+#prisma .sheet:before{content:'';display:block;width:36px;height:4px;background:var(--sub);opacity:.4;border-radius:5px;margin:0 auto 7px}
+#prisma .sheet button{padding:0 12px;width:100%;border-radius:14px}
+#prisma .sheet .ico{width:48px}
+#prisma .sheet strong{font-size:21px;padding-left:12px;overflow-wrap:anywhere}
+#prisma .sel,#prisma .sheet form{background:var(--soft);color:var(--accent)}
+#prisma .sep{height:1px;background:var(--line);margin:8px}
+#prisma .danger{color:light-dark(#ba272b,#ff9994)}
+#prisma .toast{margin:6px 14px;padding:0 14px;background:var(--ink);color:var(--bg);border-radius:14px;font-size:14px;justify-content:space-between}
+#prisma .section{font-size:15px;font-weight:600;position:sticky;top:0;background:var(--bg);color:var(--accent);padding:12px 0 7px;gap:8px} #prisma textarea{width:100%;height:160px;background:var(--soft);border:none;border-radius:12px;font:16px/1.5 Arial;color:inherit;padding:12px;resize:none} #prisma small{font-size:13px;color:var(--sub)}
+#prisma .rows,#prisma>.navline{background:light-dark(#f2e5d9,#382b24)}
+#prisma .rows section{--surface:light-dark(#e6f2e8,#1d342b);--tone:light-dark(#226044,#99dcbf);--text:light-dark(#203b2e,#e3f5e9);--rule:light-dark(#cddfd2,#365348);background:var(--surface);margin:0 -18px;padding:0 18px 10px}
+#prisma .rows section.checked{--surface:light-dark(#f2e5d9,#382b24);--tone:light-dark(#784929,#f1c49e);--text:light-dark(#523b2f,#f4e3d6);--rule:light-dark(#e2cfc0,#584437)}
+#prisma .rows .section{background:var(--surface);color:var(--tone)}
+#prisma .rows b{background:var(--tone);color:var(--surface)}
+#prisma .rows .item{color:var(--text)}
+#prisma .rows .item:has(+ .item)::after,#prisma .sortable:has(+ .sortable)::after{content:"";position:absolute;bottom:0;left:46px;right:8px;height:1px;background:var(--rule);pointer-events:none}
+#prisma .rows .item svg,#prisma .rows .groupname,#prisma .rows section .caption,#prisma .rows small{color:var(--tone)}
+#prisma .groupname{font-size:14px;font-weight:600;padding:14px 3px 4px;color:var(--sub)}
+#prisma .setting{display:flex;flex-direction:column;gap:6px;padding:10px 12px;font-weight:500}
+#prisma select,#prisma .setting input{font:16px Arial;color:var(--ink);background:var(--bg);border:1px solid var(--sub);border-radius:12px;padding:10px;min-height:48px;width:100%}
+#prisma .sortable{position:relative;display:flex;align-items:center}
+#prisma .sortable .item{flex:1;border:0}
+#prisma .sortable .grip{width:48px;flex:none;justify-content:center;touch-action:none;user-select:none;cursor:grab;color:var(--tone)}
+#prisma .grip:before{content:"";width:20px;height:4px;border-block:2px solid currentColor}
+#prisma .lifting{position:relative;z-index:3;box-shadow:0 3px 12px #12281f35;background:var(--surface);border-radius:8px}
+#prisma .lifting .grip{cursor:grabbing}
+#prisma .before{box-shadow:inset 0 3px var(--tone)}
+#prisma .after{box-shadow:inset 0 -3px var(--tone)}
+#prisma .rows .section{z-index:1}
+#prisma .rows{overscroll-behavior:contain}
+
+#prisma{height:min(820px,100dvh);width:min(410px,100%)}
+#prisma button{cursor:pointer}
+#prisma .veil{z-index:5}
+#prisma .rows{overflow-anchor:none}
+#prisma .note{display:block;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+#prisma .sortable .ico{flex:none;color:var(--tone)}
+#prisma .sheet textarea{height:88px}
+#prisma .groupname{letter-spacing:.03em}
+#prisma .details{color:var(--accent);font-size:15px;width:100%}
+#prisma .setting{font-size:14px}
+#prisma .ico svg{width:19px}
+#prisma .section button{margin-left:auto;min-height:48px;font-size:14px;gap:7px;justify-content:flex-end;min-width:48px}
+#prisma .sortable{margin:0 -10px;user-select:none;touch-action:pan-y}
+#prisma .sortable .item{padding:7px 8px;align-self:stretch}
+#prisma .grip{touch-action:none}
+#prisma .section{min-height:50px;padding:0}
+@media(max-width:410px){#prisma{border-radius:0;height:100dvh}}
+</style>
+<div class="top">
+<div class="flex status">21:08<svg viewBox="0 0 64 16" fill="currentColor"><path d="M1 5Q10 -2 19 5L10 15ZM22 14L35 2V14Z"/><rect x="41" y="2" width="21" height="12" rx="3" fill="none" stroke="currentColor"/><rect x="43" y="4" width="14" height="8" rx="1"/></svg></div>
+<div class="flex bar"><button class="wide title"><span></span>⌄</button><button class="ico more" aria-label="Действия списка">⋮</button></div>
+<form autocomplete="off" class="flex entry"><input autocapitalize="sentences" placeholder="Найти или добавить" aria-label="Найти или добавить" maxlength="80"><button hidden class="ico clear" type="button" aria-label="Отменить ввод">×</button><button hidden class="ico add" aria-label="Добавить">＋</button></form>
+</div>
+<div class="wide rows"></div>
+<div class="flex toast" hidden><span role="status"></span><button>Вернуть</button></div>
+<div class="veil" hidden><div class="sheet" role="dialog" aria-modal="true"></div></div>
+<script>
+(()=>{
+const root=document.getElementById('prisma'),q=s=>root.querySelector(s),entry=q('.entry input'),rows=q('.rows'),veil=q('.veil'),sheet=q('.sheet'),toast=q('.toast')
+
+let en=false, seq=0, timer, trigger
+const tr=(ru,eng)=>en?eng:ru
+const key=v=>v.trim().toLowerCase().replaceAll('ё','е')
+const product=(name,group='',note='')=>({id:++seq,name,group,note})
+const list=(name,a=[],b=[])=>({name,a,b,modes:['az','az'],manual:null})
+const lists=[list('Prisma',[
+ product('Зелень','Овощи'),product('Кефир','Молочные продукты','2,5%, 1 л'),product('Молоко'),product('Хлеб')
+],[
+ product('Ананасы','Фрукты'),product('Апельсины','Фрукты'),product('Бананы'),product('Брокколи','Овощи'),product('Киви','Фрукты','Спелые, 4 шт.'),product('Яблоки','Фрукты'),
+ ...'Абрикосы|Авокадо|Арбуз|Баклажаны|Брусника|Булгур|Бумажные полотенца|Варенье|Вода|Виноград|Горох|Гречка|Груши|Дыня|Желатин|Изюм|Имбирь|Йогурт|Кабачки|Капуста|Картофель|Клубника|Кофе|Лимон|Лук|Макароны|Малина|Масло|Мёд|Морковь|Мука|Мыло|Овсянка|Огурцы|Орехи|Перец|Печенье|Помидоры|Редис|Рис|Рыба|Салат|Сахар|Свёкла|Сливки|Сметана|Соль|Сыр|Творог|Тыква|Укроп|Фасоль|Хлопья|Чай|Черника|Чеснок|Шампунь|Шоколад|Яйца'.split('|').map(v=>product(v))
+]),list('Аптека',[product('Бинт'),product('Пластырь')])]
+let l=lists[0]
+
+function el(parent,tag,cls='',text=''){let e=document.createElement(tag);e.className=cls;e.textContent=text;parent.append(e);return e}
+
+function icon(p,name){
+ const paths={sort:'M3 5H21M3 11H15M3 17H9 M19 10V21M15 17L19 21L23 17',pencil:'M4 16L16 4Q18 2 20 4Q22 6 20 8L8 20L3 21Z M14 6L18 10',square:'M3 3H21V21H3Z',checked:'M3 3H21V21H3Z M6 12L10 16L18 8',x:'M5 5L19 19M5 19L19 5',check:'M3 12L9 18L21 5'}
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+ svg.setAttribute('viewBox','0 0 24 24')
+ svg.innerHTML='<path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="'+paths[name]+'"/>'
+ p.append(svg)
+}
+function btn(p,name,label,fn,cls=''){let e=el(p,'button',cls);e.type='button';if(name)icon(e,name);if(label)el(e,'span','wide',label);e.onclick=fn;return e}
+function undo(msg){
+ const owner=l
+ const snapshot=structuredClone([l.a,l.b,l.modes,l.manual])
+ const scroll=rows.scrollTop
+ const action=q('.toast button')
+ action.hidden=false
+ toast.hidden=false
+ q('.toast span').textContent=msg
+ clearTimeout(timer)
+ timer=setTimeout(()=>toast.hidden=true,5000)
+ action.onclick=()=>{
+   if(toast.hidden || owner!==l)return
+   ;[l.a,l.b,l.modes,l.manual]=snapshot
+   toast.hidden=true
+   render()
+   rows.scrollTop=scroll
+ }
+}
+function remember(){
+ l.manual=l.a.map(x=>x.id)
+ l.modes[0]='manual'
+}
+function restore(){
+ if(l.manual===null)return
+ const rank=new Map(l.manual.map((id,i)=>[id,i]))
+ l.a.sort((a,b)=>rank.get(a.id)-rank.get(b.id))
+}
+function removeItem(item){
+ const items=l.a.includes(item)?l.a:l.b
+ items.splice(items.indexOf(item),1)
+ if(l.manual)l.manual=l.manual.filter(id=>id!==item.id)
+}
+function attachGrip(row,index,name){
+  const handle=btn(row,null,null,null,'grip')
+  handle.setAttribute('aria-label',tr('Переместить ','Move ')+name)
+  handle.setAttribute('aria-keyshortcuts','ArrowUp ArrowDown')
+  function move(to){
+    if(to===index || to<0 || to>=l.a.length)return
+    toast.hidden=true
+    l.a.splice(to,0,...l.a.splice(index,1))
+    remember()
+    render()
+  }
+  handle.onkeydown=e=>{
+    if(!['ArrowUp','ArrowDown'].includes(e.key))return
+    e.preventDefault()
+    const to=index+(e.key==='ArrowDown'?1:-1)
+    move(to)
+    rows.querySelectorAll('.grip')[to]?.focus()
+  }
+  handle.onpointerdown=e=>{
+    if(!e.isPrimary || e.button!==0)return
+    handle.setPointerCapture(e.pointerId)
+    const siblings=[...row.parentNode.querySelectorAll('.sortable')]
+    const start=e.clientY, initial=rows.scrollTop
+    let y=start,target=index,frame,marker
+    function update(){
+      const bounds=rows.getBoundingClientRect()
+      if(y<bounds.top+48)rows.scrollTop-=6
+      if(y>bounds.bottom-32)rows.scrollTop+=6
+      row.style.transform='translateY('+(y-start+rows.scrollTop-initial)+'px)'
+      marker?.classList.remove('before','after')
+      target=index
+      siblings.forEach((s,j)=>{
+        if(j===index)return
+        const rect=s.getBoundingClientRect(),mid=rect.top+rect.height/2
+        if(j<index && y<mid)target=Math.min(target,j)
+        if(j>index && y>mid)target=j
+      })
+      marker=siblings[target]
+      if(target!==index)marker.classList.add(target<index?'before':'after')
+    }
+    function tick(){update();frame=requestAnimationFrame(tick)}
+    handle.onpointermove=event=>{
+      if(event.pointerId!==e.pointerId)return
+      y=event.clientY
+      if(!frame && Math.abs(y-start)>4){
+        row.classList.add('lifting')
+        tick()
+      }
+    }
+    function end(event){
+      if(event.pointerId!==e.pointerId)return
+      const drop=event.type==='pointerup' && frame
+      if(drop){y=event.clientY;update()}
+      cancelAnimationFrame(frame)
+      row.style.transform=''
+      row.classList.remove('lifting')
+      marker?.classList.remove('before','after')
+      handle.onpointermove=handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=null
+      if(drop)move(target)
+    }
+    handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=end
+  }
+}
+function close(){veil.hidden=true;for(let x of root.children) x.inert=false;trigger?.focus()}
+function open(title){if(veil.hidden){trigger=document.activeElement;toast.hidden=true}veil.hidden=false;for(let x of root.children)x.inert=x!==veil;sheet.replaceChildren();let head=el(sheet,'div','flex');el(head,'strong','wide',title);let exit=btn(head,'x','',close,'ico');exit.setAttribute('aria-label',tr('Закрыть','Close'));exit.focus()}
+function choose(label,options,value){
+let field=el(sheet,'label','setting',label),s=el(field,'select')
+for(let [k,v] of options)el(s,'option','',v).value=k
+s.value=value;return s
+}
+const all=()=>[...l.a,...l.b]
+const exact=name=>all().filter(x=>key(x.name)===key(name))
+function submit(name){
+ const matches=exact(name)
+ if(matches.length<2)return add(matches[0]||product(name))
+ open(tr('Выберите товар','Choose an item'))
+ matches.forEach((v,i)=>{
+   const section=l.a.includes(v)?tr('Купить','To buy'):tr('Отмечено','Checked')
+   btn(sheet,null,[i+1+'. '+v.name,section,v.group,v.note].filter(Boolean).join(' · '),()=>{
+     close()
+     add(v)
+   })
+ })
+ btn(sheet,null,tr('Создать ещё один','Create another'),()=>editor(null,{name,group:''}),'sel')
+}
+function add(item,fromCatalog=false){
+ const existing=l.b.includes(item)
+ if(l.a.includes(item)){
+   clearTimeout(timer)
+   toast.hidden=false
+   q('.toast span').textContent=tr('Уже в «Купить»','Already on the list')
+   q('.toast button').hidden=true
+   timer=setTimeout(()=>toast.hidden=true,2500)
+ }else{
+   undo(existing?tr('Возвращено в «Купить»','Moved to To buy'):tr('Товар добавлен','Item added'))
+   if(existing)removeItem(item)
+   restore()
+   l.a.unshift(item)
+   remember()
+ }
+ entry.value=''
+ render()
+ if(!fromCatalog)rows.scrollTop=0
+ if(!fromCatalog)entry.focus()
+}
+function editor(item,parts){
+ open(item?tr('Изменить товар','Edit item'):tr('Новый товар','New item'))
+ function field(label,value,tag='input'){
+   const input=el(el(sheet,'label','setting',label),tag)
+   input.value=value
+   return input
+ }
+ const name=field(tr('Название *','Name *'),item?.name??parts.name)
+ const group=field(tr('Группа','Group'),item?.group??parts.group)
+ group.placeholder=tr('Выбрать или ввести','Choose or type')
+ const choices=el(sheet,'datalist')
+ choices.id='groups'
+ group.setAttribute('list',choices.id)
+ const groups=[...new Set(all().map(x=>x.group).filter(Boolean))].sort(compare)
+ for(const value of groups)el(choices,'option').value=value
+ const note=field(tr('Комментарий','Comment'),item?.note||'','textarea')
+ const error=el(sheet,'div','danger')
+ error.setAttribute('role','alert')
+ btn(sheet,'check',tr('Сохранить','Save'),()=>{
+   const value=name.value.trim()
+   if(!value){error.textContent=tr('Введите название','Enter a name');name.focus();return}
+   const g=groups.find(v=>key(v)===key(group.value))||group.value.trim()
+   close()
+   if(!item)return add(product(value,g,note.value.trim()))
+   undo(tr('Изменения сохранены','Changes saved'))
+   Object.assign(item,{name:value,group:g,note:note.value.trim()})
+   render()
+ },'sel')
+ if(item)btn(sheet,null,tr('Удалить товар','Delete item'),()=>{
+   open(tr('Удалить товар?','Delete item?'))
+   el(sheet,'p','setting',[item.name,item.group,item.note].filter(Boolean).join(' · '))
+   btn(sheet,null,tr('Удалить','Delete'),()=>{
+     close()
+     undo(tr('Товар удалён','Item deleted'))
+     removeItem(item)
+     render()
+   },'danger')
+   btn(sheet,null,tr('Отмена','Cancel'),close)
+ },'danger')
+ name.focus()
+}
+function compare(x,y){return x.localeCompare(y,en?'en':'ru',{sensitivity:'base'})}
+function arrange(items,mode){
+ if(mode==='manual')return
+ items.sort((x,y)=>{
+   if(mode==='group'){
+     const diff=Number(!x.group)-Number(!y.group)||compare(x.group,y.group)
+     if(diff)return diff
+   }
+   return compare(x.name,y.name)*(mode==='za'?-1:1)||x.id-y.id
+ })
+}
+function modes(i){
+ return [['az',tr('А–Я','A–Z')],['za',tr('Я–А','Z–A')],i?['group',tr('По группам','By group')]:['manual',tr('Вручную','Manual')]]
+}
+function sorting(i,label){
+ open(label)
+ for(const [id,title] of modes(i)){
+   const active=l.modes[i]===id
+   btn(sheet,active?'check':null,title,()=>{
+     close()
+     if(active)return
+     undo(tr('Сортировка изменена','Sort order changed'))
+     if(id==='manual'){
+       restore()
+       remember()
+     }else l.modes[i]=id
+     render()
+     rows.scrollTop=i?q('section.checked').offsetTop:0
+   },active?'sel':'')
+ }
+}
+// A pointer can rest on a row while the phone is held or scrolled.
+function tap(button){
+ let start,valid=false
+ button.onpointerdown=e=>{
+   valid=false
+   start=e.isPrimary?{x:e.clientX,y:e.clientY,t:e.timeStamp,scroll:rows.scrollTop}:null
+ }
+ button.onpointermove=e=>{
+   if(start && Math.hypot(e.clientX-start.x,e.clientY-start.y)>8)start=null
+ }
+ button.onpointercancel=()=>{start=null;valid=false}
+ button.onpointerup=e=>{
+   valid=start && e.timeStamp-start.t<400 && rows.scrollTop===start.scroll
+   start=null
+ }
+ button.addEventListener('click',e=>{
+   if(e.detail && !valid)e.stopImmediatePropagation()
+ },true)
+}
+function render(){
+ document.documentElement.lang=en?'en':'ru'
+ q('.title span').textContent=l.name
+ q('.toast button').textContent=tr('Вернуть','Undo')
+ entry.placeholder=tr('Найти или добавить','Find or add')
+ entry.setAttribute('aria-label',entry.placeholder)
+ q('.more').setAttribute('aria-label',tr('Настройки списка','List settings'))
+ q('.clear').setAttribute('aria-label',tr('Очистить','Clear'))
+ q('.add').setAttribute('aria-label',tr('Добавить','Add'))
+ const raw=entry.value.trim(),term=key(raw)
+ q('.clear').hidden=q('.add').hidden=!term
+ const scroll=rows.scrollTop
+ rows.replaceChildren()
+ if(term){
+   const cut=raw.lastIndexOf(' #')
+   if(cut>0){
+     const name=raw.slice(0,cut).trim(), prefix=key(raw.slice(cut+2))
+     const options=new Set(all().map(x=>x.group).filter(g=>g && key(g).startsWith(prefix)))
+     for(const group of [...options].sort(compare).slice(0,4)){
+       btn(rows,'check',name+' · '+group,()=>editor(null,{name,group}),'details')
+     }
+   }
+   btn(rows,'pencil',exact(raw).length?tr('Создать ещё один','Create another'):tr('Добавить с подробностями','Add with details'),()=>editor(null,{name:raw,group:''}),'details')
+ }
+ for(const [i,items] of [l.a,l.b].entries()){
+   const mode=l.modes[i]
+   arrange(items,mode)
+   const matches=items.filter(x=>[x.name,x.group,x.note].some(v=>key(v).includes(term)))
+   const section=el(rows,'section',i?'checked':'')
+   const header=el(section,'div','flex section',i?tr('Отмечено','Checked'):tr('Купить','To buy'))
+   el(header,'b','',term?matches.length+tr(' из ',' of ')+items.length:items.length)
+   const label=header.firstChild.textContent
+   const sort=btn(header,'sort',modes(i).find(([id])=>id===mode)[1],()=>sorting(i,label))
+   sort.setAttribute('aria-label',tr('Сортировка · ','Sort · ')+label+' · '+sort.textContent)
+   if(!matches.length)el(section,'div','caption',term?tr('Совпадений нет','No matches'):tr('Пока пусто','No items yet'))
+   let last=null
+   matches.forEach((v,index)=>{
+     if(mode==='group' && last!==v.group){
+       last=v.group
+       el(section,'div','groupname',last||tr('Без группы','Ungrouped'))
+     }
+     const row=el(section,'div','sortable')
+     row.dataset.id=v.id
+     const check=btn(row,i?'checked':'square',null,()=>{
+       if(term && i)return add(v)
+       const scroll=rows.scrollTop
+       const anchor=[...rows.querySelectorAll('.sortable')].find(r=>r!==row && r.offsetTop>=rows.scrollTop+50)
+       const top=anchor?.offsetTop
+       if(i)add(v,true)
+       else{
+         undo(tr('Товар отмечен','Item checked'))
+         removeItem(v)
+         l.b.push(v)
+         render()
+       }
+       if(scroll && anchor){
+         const next=rows.querySelector('[data-id="'+anchor.dataset.id+'"]')
+         if(next)rows.scrollTop=scroll+next.offsetTop-top
+       }
+
+     },'ico')
+     check.setAttribute('role','checkbox')
+     check.setAttribute('aria-checked',!!i)
+     check.setAttribute('aria-label',v.name)
+     const item=btn(row,null,v.name,()=>editor(v),'item')
+     item.setAttribute('aria-label',tr('Изменить ','Edit ')+v.name+(v.note?' · '+v.note:''))
+     tap(check)
+     tap(item)
+     if(v.note)el(item.querySelector('span'),'small','note',v.note)
+     if(term)el(item,'small','',i?tr('В покупки','To buy'):tr('Уже есть','Already added'))
+     if(!i && !term && items.length>1)attachGrip(row,index,v.name)
+   })
+ }
+ rows.scrollTop=scroll
+}
+entry.oninput=()=>{toast.hidden=true;render();rows.scrollTop=0}
+q('.clear').onclick=()=>{entry.value='';entry.oninput();entry.focus()}
+q('.entry').onsubmit=e=>{e.preventDefault();if(entry.value.trim())submit(entry.value.trim())}
+q('.more').onclick=()=>{
+ open(tr('Настройки списка','List settings'))
+ const lang=choose('Язык / Language',[['ru','Русский'],['en','English']],en?'en':'ru')
+ lang.onchange=()=>{en=lang.value==='en';render();q('.more').click()}
+ btn(sheet,'check',tr('Готово','Done'),close,'sel')
+}
+q('.title').onclick=()=>{
+ open(tr('Мои списки','My lists'))
+ lists.forEach(x=>btn(sheet,x===l?'check':null,x.name+' · '+x.a.length,()=>{
+   close()
+   if(x===l)return
+   l=x
+   entry.value=''
+   render()
+   rows.scrollTop=0
+ },x===l?'sel':''))
+}
+veil.onclick=e=>{if(e.target===veil)close()}
+root.onkeydown=e=>{if(e.key==='Escape'&&!veil.hidden)close()}
+render()
+})()
+</script>
+</div>
+</html>

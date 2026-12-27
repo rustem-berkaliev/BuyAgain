@@ -1,0 +1,68 @@
+description,upc,quantity,done,unit,price,note,coupon_amount,coupon_type,coupon_note,tax_free,category
+"Масло Льняное-Кунжутное",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Картошка",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Огурцы",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Мыло - Camay (Аромат черной орхидеи, 4 масел)",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Масло подсолнечное",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Масло сливочное (твердое)",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Ананасы",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Вода 1л",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Варенье Малиновое",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Пластинки против комаров",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Майонез",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Творог",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Кетчуп",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Ватные палочки",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Есентуки 4",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Чай",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Бумажные полотенца",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Брусника",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Клюква",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Зелень",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Мусорные пакеты",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Лимоны",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Греча",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Макароны",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Стиральный порошок",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Рис Бурый",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Сахар",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Мёд",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Изюм",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Мыло - Хозяйственное",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Пена для бритья",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Яйца (Роскар)",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Зубочистки",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Пищевые пакеты",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Семки",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Печенье Овсяное",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Шоколад - 70%",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Молоко",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Фильтр Гейзер",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Кефир",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Сосиски",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Хлеб",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Бананы",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Фрукты",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Соль",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Булгур",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Масло Grape Seed",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Туалетная бумага",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Вода",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Одноразовая посуда",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Сыр",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Брокколи",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Зубная паста Splat",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Губка для обуви",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Сушки (Пятерочка)",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Мёд - Алтайцвет Горный",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Масло Льняное (Trawa)",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Апельсины для сока",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Фрукты (Яблоки)",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Мыло - Антибактериальное",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Еда",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Хлебцы - Ржаные",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Фрукты (Киви)",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Шиповник",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Редис",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Экспонента High-Pro",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
+"Сельдерей (черешковый)",,1.0,True,NOT_SPECIFIED,0.0,"",0.0,AMOUNT,"",False,Uncategorized
