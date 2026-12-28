@@ -42,18 +42,51 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.sign
 
+private class DragAnchor(val id: String, val from: Int, val height: Int, val grabOffset: Float)
+
 private data class DragPreview(
-    val top: Float,
+    val anchor: DragAnchor,
     val finger: Float,
-    val from: Int,
-    val to: Int,
-    val height: Int
+    val to: Int = anchor.from
 ) {
+    val top get() = finger - anchor.grabOffset
+
     fun shift(index: Int): Float = when {
-        index in (from + 1)..to -> -height.toFloat()
-        index in to until from -> height.toFloat()
+        index in (anchor.from + 1)..to -> -anchor.height.toFloat()
+        index in to until anchor.from -> anchor.height.toFloat()
         else -> 0f
     }
+}
+
+private fun LazyListLayoutInfo.buyTop(): Int =
+    visibleItemsInfo.firstOrNull { it.key == "header-false" }
+        ?.let { it.offset + it.size }
+        ?.coerceIn(viewportStartOffset, viewportEndOffset) ?: viewportStartOffset
+
+private fun LazyListLayoutInfo.buyBottom(): Int =
+    visibleItemsInfo.firstOrNull { it.key == "header-true" }
+        ?.offset?.coerceIn(viewportStartOffset, viewportEndOffset) ?: viewportEndOffset
+
+private fun DragPreview.withTarget(layout: LazyListLayoutInfo, positions: Map<String, Int>): DragPreview {
+    val start = layout.buyTop()
+    val end = layout.buyBottom()
+    val rows = layout.visibleItemsInfo.mapNotNull { row ->
+        val index = positions[row.key as? String] ?: return@mapNotNull null
+        if (row.offset + row.size <= start || row.offset >= end) return@mapNotNull null
+        // Find the gaps in the list after removing the dragged row.
+        val removedHeight = if (index > anchor.from) anchor.height else 0
+        index to (row.offset + row.size / 2f - removedHeight)
+    }.sortedBy { it.first }
+    val first = rows.firstOrNull()?.first ?: return this
+    val last = rows.last().first
+    val next = rows.firstOrNull { (index, midpoint) -> index != anchor.from && top < midpoint }?.first
+    val target = when {
+        finger <= start -> first
+        finger >= end || next == null -> last
+        next > anchor.from -> next - 1
+        else -> next
+    }
+    return copy(to = target.coerceIn(first, last))
 }
 
 @Composable
@@ -164,47 +197,40 @@ fun Products(basket: Basket, model: ListsModel, lists: () -> Unit, menu: () -> U
     }
     val activeItems = remember(basket, locale) { basket.section(false, locale = locale) }
     val checkedItems = remember(basket, locale) { basket.section(true, locale = locale) }
-    fun move(from: Int, to: Int) {
-        val reordered = activeItems.toMutableList()
+    val move: (String, Int) -> Unit = move@{ id, to ->
+        val current = model.latest(basket)
+        val active = current.section(false, locale = locale)
+        if (active.map(Item::id) != activeItems.map(Item::id)) return@move
+        val from = active.indexOfFirst { it.id == id }
+        if (from == -1 || to !in active.indices || from == to) return@move
+        val reordered = active.toMutableList()
         reordered.add(to, reordered.removeAt(from))
-        model.change(basket, false) { it.manual(reordered) }
+        model.save(current.manual(reordered))
     }
-    val currentMove by rememberUpdatedState(::move)
+    val currentMove by rememberUpdatedState(move)
     val positions = remember(activeItems) { activeItems.mapIndexed { i, item -> item.id to i }.toMap() }
     val activeBackground = if (dark) Color(0xff1d342b) else Color(0xffe6f2e8)
     val activeTone = if (dark) Color(0xff99dcbf) else Color(0xff226044)
     val indicatorColor = if (dark) Color(0xffe7b9b6) else LightHeaderColor
 
-    fun updateTarget(preview: DragPreview): DragPreview {
-        val layout = state.layoutInfo
-        val top = layout.visibleItemsInfo.firstOrNull { it.key == "header-false" }
-            ?.let { (it.offset + it.size).coerceAtLeast(0) } ?: 0
-        val center = preview.top + preview.height / 2f
-        val nearest = layout.visibleItemsInfo
-            .filter { it.key in positions && it.offset + it.size > top && it.offset < layout.viewportEndOffset }
-            .minByOrNull { abs(it.offset + it.size / 2f - center) }
-        return if (nearest == null) preview else preview.copy(to = positions.getValue(nearest.key as String))
-    }
-    val refreshTarget by rememberUpdatedState(::updateTarget)
-
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
-    LaunchedEffect(drag?.from, activeItems) {
-        if (drag == null) return@LaunchedEffect
+    LaunchedEffect(drag?.anchor, activeItems) {
+        val anchor = drag?.anchor ?: return@LaunchedEffect
+        val lastId = activeItems.lastOrNull()?.id ?: return@LaunchedEffect
         val edge = with(density) { 64.dp.toPx() }
         var previousFrame = withFrameNanos { it }
         while (true) {
             val frame = withFrameNanos { it }
             val elapsed = ((frame - previousFrame) / 1_000_000_000f).coerceAtMost(0.05f)
             previousFrame = frame
-            val preview = drag ?: break
+            val preview = drag?.takeIf { it.anchor === anchor } ?: break
             val layout = state.layoutInfo
-            val headerBottom = layout.visibleItemsInfo.firstOrNull { it.key == "header-false" }
-                ?.let { (it.offset + it.size).coerceAtLeast(0) } ?: 0
+            val headerBottom = layout.buyTop()
             val bottom = layout.viewportEndOffset
             val zone = edge.coerceAtMost((bottom - headerBottom) / 2f)
             if (zone <= 0f) continue
-            val last = layout.visibleItemsInfo.firstOrNull { it.key == activeItems.last().id }
+            val last = layout.visibleItemsInfo.firstOrNull { it.key == lastId }
             val distance = when {
                 preview.finger < headerBottom + zone && state.canScrollBackward ->
                     -((headerBottom + zone - preview.finger) / zone).coerceAtMost(1f)
@@ -214,9 +240,14 @@ fun Products(basket: Basket, model: ListsModel, lists: () -> Unit, menu: () -> U
             }
             if (distance != 0f) {
                 val step = sign(distance) * distance * distance * edge * 12 * elapsed
-                val limited = if (step > 0 && last != null) step.coerceAtMost((last.offset + last.size - bottom).toFloat()) else step
-                state.scrollBy(limited)
-                drag = drag?.let(refreshTarget)
+                val limited = if (step > 0 && last != null) {
+                    step.coerceAtMost((last.offset + last.size - bottom).toFloat())
+                } else step
+                if (state.scrollBy(limited) != 0f) {
+                    drag?.takeIf { it.anchor === anchor }?.let {
+                        drag = it.withTarget(state.layoutInfo, positions)
+                    }
+                }
             }
         }
     }
@@ -233,21 +264,23 @@ fun Products(basket: Basket, model: ListsModel, lists: () -> Unit, menu: () -> U
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                 val x = if (layoutDirection == LayoutDirection.Ltr) size.width - down.position.x else down.position.x
                 if (x !in inset..(inset + gripWidth)) return@awaitEachGesture
-                val rows = state.layoutInfo.visibleItemsInfo
+                val layout = state.layoutInfo
                 val y = down.position.y
-                val header = rows.firstOrNull { it.key == "header-false" }
-                if (header != null && y >= header.offset && y < header.offset + header.size) return@awaitEachGesture
-                val row = rows.firstOrNull {
+                if (y < layout.buyTop() || y >= layout.buyBottom()) return@awaitEachGesture
+                val row = layout.visibleItemsInfo.firstOrNull {
                     it.key in positions && abs(y - (it.offset + it.size / 2f)) <= gripWidth / 2f
                 } ?: return@awaitEachGesture
-                val from = positions.getValue(row.key as String)
+                val id = row.key as? String ?: return@awaitEachGesture
+                val from = positions[id] ?: return@awaitEachGesture
+                // Lazy layouts can update item offsets in place while scrolling.
+                val anchor = DragAnchor(id, from, row.size, y - row.offset)
                 try {
                     while (true) {
                         val change = awaitPointerEvent(PointerEventPass.Initial).changes
                             .firstOrNull { it.id == down.id } ?: break
                         if (change.isConsumed) break
                         if (!change.pressed) {
-                            drag?.let { if (it.to != from) currentMove(from, it.to) }
+                            drag?.takeIf { it.anchor === anchor }?.let { currentMove(id, it.to) }
                             break
                         }
                         val delta = change.position - down.position
@@ -256,11 +289,14 @@ fun Products(basket: Basket, model: ListsModel, lists: () -> Unit, menu: () -> U
                             if (abs(delta.y) <= viewConfiguration.touchSlop) continue
                             model.dismiss()
                         }
+                        if (!change.position.y.isFinite()) break
                         change.consume()
-                        drag = refreshTarget(DragPreview(row.offset + delta.y, change.position.y, from, from, row.size))
+                        val currentTarget = drag?.takeIf { it.anchor === anchor }?.to ?: from
+                        drag = DragPreview(anchor, change.position.y, currentTarget)
+                            .withTarget(state.layoutInfo, positions)
                     }
                 } finally {
-                    drag = null
+                    if (drag?.anchor === anchor) drag = null
                 }
             }
         }
@@ -319,7 +355,7 @@ fun Products(basket: Basket, model: ListsModel, lists: () -> Unit, menu: () -> U
                                 label = "Row shift"
                             )
                         }
-                        val lifted = !done && drag?.from == index
+                        val lifted = !done && drag?.anchor?.id == product.id
                         ProductRow(
                             product, bg, tone, divider, term.isNotEmpty(),
                             Modifier.graphicsLayer {
@@ -333,7 +369,7 @@ fun Products(basket: Basket, model: ListsModel, lists: () -> Unit, menu: () -> U
                             edit = { editor = product }
                         ) {
                             if (!done && term.isEmpty() && all.size > 1) {
-                                Grip(index, all, tone) { move(index, it) }
+                                Grip(index, all, tone) { move(product.id, it) }
                             }
                         }
                     }
@@ -342,18 +378,17 @@ fun Products(basket: Basket, model: ListsModel, lists: () -> Unit, menu: () -> U
         }
         val liftedShape = MaterialTheme.shapes.small
         drag?.let { preview ->
-            val product = activeItems.getOrNull(preview.from) ?: return@let
+            val product = activeItems.getOrNull(preview.anchor.from)
+                ?.takeIf { it.id == preview.anchor.id } ?: return@let
             ProductRow(
                 product, if (dark) Color(0xff294438) else activeBackground, activeTone,
                 divider = false, searching = false,
                 modifier = Modifier.clearAndSetSemantics {}
                     .graphicsLayer {
                         val layout = state.layoutInfo
-                        val top = layout.visibleItemsInfo.firstOrNull { it.key == "header-false" }
-                            ?.let { (it.offset + it.size).coerceAtLeast(0) } ?: 0
-                        translationY = preview.top.coerceIn(
-                            top.toFloat(), (layout.viewportEndOffset - preview.height).coerceAtLeast(top).toFloat()
-                        )
+                        val top = layout.buyTop()
+                        val bottom = (layout.buyBottom() - preview.anchor.height).coerceAtLeast(top)
+                        translationY = preview.top.coerceIn(top.toFloat(), bottom.toFloat())
                         shadowElevation = if (dark) 0f else 8.dp.toPx()
                         shape = liftedShape
                         clip = true

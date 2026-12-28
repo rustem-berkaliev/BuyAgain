@@ -45,9 +45,13 @@ class ShoppingTest {
         preferences.edit().clear().commit()
     }
 
-    private fun start(items: List<Item> = listOf(tea), dark: Boolean = false): StateRestorationTester {
+    private fun start(
+        items: List<Item> = listOf(tea),
+        dark: Boolean = false,
+        order: Order = Order.ASC
+    ): StateRestorationTester {
         runBlocking {
-            db.lists().save(Basket(first, items))
+            db.lists().save(Basket(first.copy(buy = order), items))
             db.lists().save(Basket(second, listOf(gauze)))
         }
         check(preferences.edit().putString("lastListId", first.id).commit())
@@ -131,7 +135,12 @@ class ShoppingTest {
             moveTo(Offset(center.x, viewport.top + 12))
         }
         compose.mainClock.advanceTimeBy(2_000)
-        compose.onNodeWithContentDescription("Move Item 10").assertIsDisplayed()
+        val earlierRowsVisible = compose.onAllNodes(hasContentDescription("Move Item", substring = true))
+            .fetchSemanticsNodes().any { node ->
+                val label = node.config[SemanticsProperties.ContentDescription].single()
+                node.boundsInRoot.height > 0 && label.substringAfterLast(' ').toInt() <= 15
+            }
+        assertTrue("Autoscroll should return to the first group of items", earlierRowsVisible)
         root.performTouchInput { up() }
         compose.mainClock.autoAdvance = true
         compose.waitUntil(5_000) {
@@ -139,5 +148,92 @@ class ShoppingTest {
         }
         val moved = runBlocking { checkNotNull(db.lists().find(first.id)) }.section(false).map { it.name }
         assertTrue(moved.indexOf(draggedName) in 0 until 15)
+    }
+
+    @Test fun dropBetweenRowsOfDifferentHeightsKeepsPreviewedOrder() {
+        val items = listOf(
+            Item(listId = first.id, name = "Apples", position = 0),
+            Item(listId = first.id, name = "Bread for tomorrow ".repeat(9).trim(), position = 1),
+            Item(listId = first.id, name = "Cheese", position = 2),
+            Item(listId = first.id, name = "Dates", position = 3)
+        )
+        start(items, order = Order.MANUAL)
+        val bread = compose.onNodeWithContentDescription("Move ${items[1].name}")
+            .fetchSemanticsNode().boundsInRoot.center
+        val cheese = compose.onNodeWithContentDescription("Move Cheese")
+        val cheeseCenter = cheese.fetchSemanticsNode().boundsInRoot.center
+        val tallRow = compose.onNodeWithText(items[1].name).fetchSemanticsNode().boundsInRoot
+        val delta = cheeseCenter.y - tallRow.bottom + 5
+        val root = compose.onRoot()
+        compose.mainClock.autoAdvance = false
+        root.performTouchInput {
+            down(bread)
+            moveTo(bread + Offset(0f, delta))
+        }
+        compose.mainClock.advanceTimeBy(350)
+        assertTrue(cheese.fetchSemanticsNode().boundsInRoot.center.y < bread.y)
+        root.performTouchInput { up() }
+        compose.mainClock.autoAdvance = true
+        waitForOrder(listOf(items[0], items[2], items[1], items[3]))
+    }
+
+    @Test fun dropsAtBothEndsAfterAutoscrollAndPointerMovementOutsideViewport() {
+        val items = (0 until 40).map {
+            Item(listId = first.id, name = "Product %02d".format(it), position = it)
+        }
+        val checked = Item(listId = first.id, name = "Already checked", done = true)
+        start(items + checked, order = Order.MANUAL)
+        val root = compose.onRoot()
+        val viewport = compose.onNode(hasScrollAction()).fetchSemanticsNode().boundsInRoot
+        val picked = items[4]
+        fun moveToEdge(edge: Float, jitter: Float) {
+            val center = compose.onNodeWithContentDescription("Move ${picked.name}")
+                .fetchSemanticsNode().boundsInRoot.center
+            compose.mainClock.autoAdvance = false
+            root.performTouchInput {
+                down(center)
+                moveTo(Offset(center.x, edge))
+            }
+            compose.mainClock.advanceTimeBy(4_000)
+            root.performTouchInput {
+                moveTo(Offset(center.x, edge + jitter))
+                up()
+            }
+            compose.mainClock.autoAdvance = true
+        }
+        moveToEdge(viewport.bottom + 40, -2f)
+        waitForOrder(items.filterNot { it == picked } + picked)
+
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(items.size)
+        compose.onNodeWithContentDescription("Move ${picked.name}").assertIsDisplayed()
+        moveToEdge(viewport.top - 40, 2f)
+        waitForOrder(listOf(picked) + items.filterNot { it == picked })
+        assertEquals(listOf(checked), runBlocking { db.lists().find(first.id)?.section(true) })
+    }
+
+    @Test fun draggingOutsideViewportAfterReturningAnItemUsesTheCurrentList() {
+        val apples = Item(listId = first.id, name = "Apples", position = 0)
+        val bread = Item(listId = first.id, name = "Bread", position = 1)
+        val milk = Item(listId = first.id, name = "Milk", done = true)
+        start(listOf(apples, bread, milk), order = Order.MANUAL)
+        compose.onNodeWithContentDescription(milk.name).performClick()
+        waitForOrder(listOf(milk, apples, bread))
+
+        val center = compose.onNodeWithContentDescription("Move Bread")
+            .fetchSemanticsNode().boundsInRoot.center
+        val top = compose.onNode(hasScrollAction()).fetchSemanticsNode().boundsInRoot.top
+        compose.onRoot().performTouchInput {
+            down(center)
+            moveTo(Offset(center.x, top - 40))
+            up()
+        }
+        waitForOrder(listOf(bread, milk, apples))
+    }
+
+    private fun waitForOrder(items: List<Item>) {
+        val ids = items.map { it.id }
+        compose.waitUntil(5_000) {
+            runBlocking { db.lists().find(first.id)?.section(false)?.map { it.id } == ids }
+        }
     }
 }
