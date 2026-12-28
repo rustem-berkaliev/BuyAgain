@@ -28,6 +28,8 @@
     <string name="none">Без группы</string>
     <string name="lists">Мои списки</string>
     <string name="newlist">Создать список</string>
+    <string name="create_action">Создать</string>
+    <string name="import_action">Импортировать</string>
     <string name="remove_list">Удалить список</string>
     <string name="imported">Импорт</string>
     <string name="menu">Действия списка</string>

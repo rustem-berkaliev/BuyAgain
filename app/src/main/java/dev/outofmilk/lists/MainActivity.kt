@@ -12,6 +12,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.*
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts.*
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
@@ -25,11 +26,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource as str
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
@@ -168,15 +174,30 @@ private fun Shopping(
     }
     val activePanel = panel ?: return
     val info = current.info
+    val panelTitle = when (activePanel) {
+        Panel.LISTS -> str(R.string.lists)
+        Panel.MENU -> str(R.string.menu)
+        else -> null
+    }
     key(activePanel) {
-        Sheet({ panel = null }) {
+        Sheet({ panel = null }, title = panelTitle) {
             when (activePanel) {
                 Panel.LISTS -> {
-                    Heading(str(R.string.lists))
-                    Choice(str(R.string.newlist)) { panel = Panel.NEW }
-                    Choice(str(R.string.load)) {
-                        panel = null
-                        open.launch(arrayOf("*/*"))
+                    Row(
+                        Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        ListPanelAction(
+                            str(R.string.import_action), R.drawable.ic_import,
+                            Modifier.weight(1f).fillMaxHeight()
+                        ) {
+                            panel = null
+                            open.launch(arrayOf("*/*"))
+                        }
+                        ListPanelAction(
+                            str(R.string.create_action), R.drawable.ic_add,
+                            Modifier.weight(1f).fillMaxHeight()
+                        ) { panel = Panel.NEW }
                     }
                     HorizontalDivider()
                     lists.forEach { list ->
@@ -200,8 +221,7 @@ private fun Shopping(
                     }
                 }
                 Panel.MENU -> {
-                    Heading(info.name)
-                    MenuGroup(str(R.string.menu_items))
+                    MenuGroup(str(R.string.menu_items), showDivider = false)
                     Choice(str(R.string.transfer_items), enabled = false) {}
                     Choice(str(R.string.edit_groups), enabled = false) {}
 
@@ -218,13 +238,15 @@ private fun Shopping(
                         panel = null
                     }
 
+                    MenuGroup(str(R.string.menu_delete))
+                    Choice(str(R.string.remove_list), labelColor = MaterialTheme.colorScheme.error) {
+                        panel = Panel.DELETE
+                    }
+
                     MenuGroup(str(R.string.menu_app))
                     Choice(str(R.string.language)) { panel = Panel.LANGUAGE }
                     Choice(str(R.string.theme)) { panel = Panel.THEME }
                     Choice(str(R.string.about)) { panel = Panel.ABOUT }
-
-                    MenuGroup(str(R.string.menu_delete))
-                    Choice(str(R.string.remove_list)) { panel = Panel.DELETE }
                 }
                 Panel.DELETE -> {
                     Heading(str(R.string.remove_list) + "?")
@@ -315,15 +337,36 @@ private fun ListForm(info: ShoppingList?, save: (String, ListIcon) -> Unit) {
 }
 
 @Composable
-private fun MenuGroup(label: String) {
-    HorizontalDivider()
-    Text(label, Modifier.padding(start = 14.dp, top = 6.dp),
-        color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+private fun ListPanelAction(label: String, @DrawableRes icon: Int, modifier: Modifier, click: () -> Unit) {
+    val accent = MaterialTheme.colorScheme.primary
+    OutlinedButton(
+        onClick = click,
+        modifier = modifier.heightIn(min = 48.dp),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = accent),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.65f)),
+        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+    ) {
+        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(label, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun MenuGroup(label: String, showDivider: Boolean = true) {
+    if (showDivider) HorizontalDivider()
+    Text(
+        label,
+        Modifier.padding(start = 14.dp, top = 6.dp).semantics { heading() },
+        color = MaterialTheme.colorScheme.primary,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.SemiBold
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Sheet(close: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun Sheet(close: () -> Unit, title: String? = null, content: @Composable ColumnScope.() -> Unit) {
     val dark = LocalDarkTheme.current
     val sheetColor = if (dark) Color(0xff392d32) else BottomSheetDefaults.ContainerColor
     ModalBottomSheet(
@@ -336,8 +379,14 @@ fun Sheet(close: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
             isAppearanceLightNavigationBars = !dark
         )
     ) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
+        val pane = if (title == null) Modifier else Modifier.semantics { paneTitle = title }
+        Column(
+            pane.fillMaxWidth().verticalScroll(rememberScrollState()).padding(
+                start = 20.dp, end = 20.dp, top = if (title == null) 20.dp else 0.dp, bottom = 20.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            content = content
+        )
     }
 }
 
@@ -351,6 +400,7 @@ fun Choice(
     icon: ListIcon? = null,
     supporting: String? = null,
     enabled: Boolean = true,
+    labelColor: Color = LocalContentColor.current,
     click: () -> Unit
 ) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
@@ -360,7 +410,7 @@ fun Choice(
         verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) ListGlyph(icon)
         Column(Modifier.weight(1f)) {
-            Text(label, color = if (enabled) LocalContentColor.current else LocalContentColor.current.copy(alpha = 0.54f))
+            Text(label, color = if (enabled) labelColor else labelColor.copy(alpha = 0.54f))
             if (supporting != null) Text(supporting, style = MaterialTheme.typography.bodySmall)
         }
         if (selected) Text("✓")

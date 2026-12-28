@@ -95,6 +95,14 @@ body{margin:0;background:light-dark(#f4f0ed,#161413);display:grid;min-height:100
 #prisma .sortable .item{padding:7px 8px;align-self:stretch}
 #prisma .grip{touch-action:none}
 #prisma .section{min-height:50px;padding:0}
+#prisma .sheet:focus{outline:none}
+#prisma .menu-group{color:var(--accent);font-size:14px;font-weight:600;line-height:20px;margin:9px 0 0;padding:13px 12px 2px;border-top:1px solid light-dark(#e8d9d6,#58484e)}
+#prisma .menu-group:first-child{border-top:0;margin-top:0;padding-top:2px}
+#prisma .list-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:3px 0 13px;border-bottom:1px solid light-dark(#e8d9d6,#58484e);margin-bottom:9px}
+#prisma .list-actions button{height:100%;justify-content:center;text-align:center;padding:8px 4px;gap:4px;border:1px solid light-dark(#a16f70,#bd9199);border-radius:999px;color:var(--accent);font-size:.875rem;font-weight:500}
+#prisma .list-actions button .wide{flex:0 1 auto}
+#prisma .list-actions svg,#prisma .list-choice svg{width:18px;height:18px}
+#prisma .sheet .list-choice{min-height:58px;padding-block:6px}
 @media(max-width:410px){#prisma{border-radius:0;height:100dvh}}
 </style>
 <div class="top">
@@ -127,9 +135,16 @@ let l=lists[0]
 function el(parent,tag,cls='',text=''){let e=document.createElement(tag);e.className=cls;e.textContent=text;parent.append(e);return e}
 
 function icon(p,name){
- const paths={sort:'M3 5H21M3 11H15M3 17H9 M19 10V21M15 17L19 21L23 17',pencil:'M4 16L16 4Q18 2 20 4Q22 6 20 8L8 20L3 21Z M14 6L18 10',square:'M3 3H21V21H3Z',checked:'M3 3H21V21H3Z M6 12L10 16L18 8',x:'M5 5L19 19M5 19L19 5',check:'M3 12L9 18L21 5'}
+ const paths={sort:'M3 5H21M3 11H15M3 17H9 M19 10V21M15 17L19 21L23 17',pencil:'M4 16L16 4Q18 2 20 4Q22 6 20 8L8 20L3 21Z M14 6L18 10',square:'M3 3H21V21H3Z',checked:'M3 3H21V21H3Z M6 12L10 16L18 8',x:'M5 5L19 19M5 19L19 5',check:'M3 12L9 18L21 5',
+   importFile:'M12 3V15M7 10L12 15L17 10M4 16V21H20V16',plus:'M12 5V19M5 12H19',
+   GENERAL:'M8 6H20 M8 12H20 M8 18H20 M4 6H4.1 M4 12H4.1 M4 18H4.1',
+   GROCERIES:'M3 10H21L19 20H5Z M6 10L10 4 M18 10L14 4 M9 13V17 M15 13V17',
+   PHARMACY:'M4 5H20V20H4Z M9 5V3H15V5 M12 9V16 M8.5 12.5H15.5',
+   HOUSEHOLD:'M3 11L12 3L21 11 M5 9.5V21H19V9.5 M10 21V15H14V21',
+   CLOTHING:'M8 4L3 7L5 12L8 11V21H16V11L19 12L21 7L16 4C15 8 9 8 8 4Z'}
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
  svg.setAttribute('viewBox','0 0 24 24')
+ svg.setAttribute('aria-hidden','true')
  svg.innerHTML='<path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="'+paths[name]+'"/>'
  p.append(svg)
 }
@@ -240,7 +255,24 @@ function attachGrip(row,index,name){
   }
 }
 function close(){veil.hidden=true;for(let x of root.children) x.inert=false;trigger?.focus()}
-function open(title){if(veil.hidden){trigger=document.activeElement;toast.hidden=true}veil.hidden=false;for(let x of root.children)x.inert=x!==veil;sheet.replaceChildren();let head=el(sheet,'div','flex');el(head,'strong','wide',title);let exit=btn(head,'x','',close,'ico');exit.setAttribute('aria-label',tr('Закрыть','Close'));exit.focus()}
+function open(title,{showTitle=true}={}){
+ if(veil.hidden){trigger=document.activeElement;toast.hidden=true}
+ veil.hidden=false
+ for(const child of root.children)child.inert=child!==veil
+ sheet.replaceChildren()
+ sheet.scrollTop=0
+ sheet.setAttribute('aria-label',title)
+ if(!showTitle){
+   sheet.tabIndex=-1
+   sheet.focus()
+   return
+ }
+ const head=el(sheet,'div','flex')
+ el(head,'strong','wide',title)
+ const exit=btn(head,'x','',close,'ico')
+ exit.setAttribute('aria-label',tr('Закрыть','Close'))
+ exit.focus()
+}
 function choose(label,options,value){
 let field=el(sheet,'label','setting',label),s=el(field,'select')
 for(let [k,v] of options)el(s,'option','',v).value=k
@@ -547,8 +579,7 @@ function listForm(x){
  name.oninput=()=>{save.disabled=!name.value.trim()}
 }
 function group(label){
- el(sheet,'div','sep')
- el(sheet,'div','setting',label)
+ el(sheet,'h2','menu-group',label)
 }
 function confirmDelete(){
  open(tr('Удалить список?','Delete list?'))
@@ -561,7 +592,7 @@ function confirmDelete(){
  btn(sheet,null,tr('Отмена','Cancel'),close)
 }
 q('.more').onclick=()=>{
- open(l.name)
+ open(tr('Действия списка','List actions'),{showTitle:false})
  group(tr('Товары и группы','Items and groups'))
  btn(sheet,null,tr('Переместить или скопировать товары','Move or copy items')).disabled=true
  btn(sheet,null,tr('Редактировать группы','Edit groups')).disabled=true
@@ -578,6 +609,8 @@ q('.more').onclick=()=>{
      field.select()
    }
  })
+ group(tr('Удаление списка','Delete list'))
+ btn(sheet,null,tr('Удалить список','Delete list'),confirmDelete,'danger')
  group(tr('Приложение','Application'))
  btn(sheet,null,languageLabel(),()=>optionPanel(languageLabel(),[
    ['system',tr('Как на устройстве','Device language')],['ru','Русский'],['en','English']
@@ -597,21 +630,21 @@ q('.more').onclick=()=>{
  const url='https://github.com/rustem-berkaliev/OutOfMilk'
  el(sheet,'a','setting',url).href=url
  })
- group(tr('Удаление списка','Delete list'))
- btn(sheet,null,tr('Удалить список','Delete list'),confirmDelete,'danger')
 }
 const counts=x=>tr('Купить ','To buy ')+x.a.length+' · '+tr('Отмечено ','Checked ')+x.b.length+' · '+tr('Всего ','Total ')+(x.a.length+x.b.length)
 q('.title').onclick=()=>{
- open(tr('Мои списки','My lists'))
- btn(sheet,null,tr('Создать список','New list'),()=>listForm(null))
- btn(sheet,null,tr('Импортировать список','Import list'),showImport)
- el(sheet,'div','sep')
+ open(tr('Мои списки','My lists'),{showTitle:false})
+ const actions=el(sheet,'div','list-actions')
+ btn(actions,'importFile',tr('Импортировать','Import'),showImport)
+ btn(actions,'plus',tr('Создать','Create'),()=>listForm(null))
  lists.forEach(x=>{
    const row=el(sheet,'div','flex')
-   const choice=btn(row,x===l?'check':null,null,()=>select(x),x===l?'sel':'')
+   const choice=btn(row,x.icon,null,()=>select(x),x===l?'list-choice sel':'list-choice')
+   choice.setAttribute('aria-current',x===l?'true':'false')
    const text=el(choice,'div','wide')
    el(text,'div','',x.name)
    el(text,'small','',counts(x))
+   if(x===l)icon(choice,'check')
    btn(row,'pencil',null,()=>listForm(x),'ico').setAttribute('aria-label',tr('Редактировать список ','Edit list ')+x.name)
  })
 }

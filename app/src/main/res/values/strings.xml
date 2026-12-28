@@ -29,6 +29,8 @@
     <string name="list_counts" translatable="false">%1$s %2$d · %3$s %4$d · %5$s</string>
     <string name="total_count">Total %1$d</string>
     <string name="newlist">New list</string>
+    <string name="create_action">Create</string>
+    <string name="import_action">Import</string>
     <string name="remove_list">Delete list</string>
     <string name="imported">Imported</string>
     <string name="menu">List actions</string>
