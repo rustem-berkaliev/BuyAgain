@@ -71,7 +71,7 @@ body{margin:0;background:light-dark(#f4f0ed,#161413);display:grid;min-height:100
 #prisma .sortable .item{flex:1;border:0}
 #prisma .sortable .grip{width:48px;flex:none;justify-content:center;touch-action:none;user-select:none;cursor:grab;color:var(--tone)}
 #prisma .grip:before{content:"";width:20px;height:4px;border-block:2px solid currentColor}
-#prisma .lifting{position:relative;z-index:3;box-shadow:0 3px 12px #12281f35;background:var(--surface);border-radius:8px}
+#prisma .lifting{position:relative;z-index:3;box-shadow:0 3px 12px light-dark(#12281f35,transparent);background:light-dark(#e6f2e8,#294438);border-radius:8px}
 #prisma .lifting .grip{cursor:grabbing}
 #prisma .sortable:not(.lifting){transition:transform 150ms ease-out}
 #prisma .sheet button:disabled{opacity:.54;cursor:default}
@@ -105,7 +105,8 @@ body{margin:0;background:light-dark(#f4f0ed,#161413);display:grid;min-height:100
 #prisma .shopping-scroll{position:relative;display:flex;flex-direction:column;min-height:0}
 #prisma .rows{scrollbar-width:none}
 #prisma .scroll-thumb{position:absolute;right:2px;top:0;width:4px;border-radius:4px;background:var(--accent);opacity:.8;pointer-events:none}
-#prisma .transfer-options{overflow:auto;max-height:42dvh}
+#prisma .transfer-scroll{position:relative}
+#prisma .transfer-options{overflow:auto;max-height:42dvh;scrollbar-width:none;padding-right:8px}
 #prisma .transfer-options label{display:flex;align-items:center;gap:12px;min-height:48px;padding:4px 12px}
 #prisma .transfer-options input{flex:none;width:20px;height:20px;accent-color:var(--accent)}
 #prisma .transfer-options span{min-width:0;overflow-wrap:anywhere}
@@ -128,17 +129,22 @@ body{margin:0;background:light-dark(#f4f0ed,#161413);display:grid;min-height:100
 <script>
 (()=>{
 const root=document.getElementById('prisma'),q=s=>root.querySelector(s),entry=q('.entry input'),rows=q('.rows'),veil=q('.veil'),sheet=q('.sheet'),toast=q('.toast')
-const thumb=q('.scroll-thumb')
-function updateThumb(){
- const range=rows.scrollHeight-rows.clientHeight
+function updateScrollThumb(scroller,thumb){
+ const range=scroller.scrollHeight-scroller.clientHeight
  thumb.hidden=range<=0
  if(thumb.hidden)return
- const height=Math.min(rows.clientHeight,Math.max(24,rows.clientHeight**2/rows.scrollHeight))
+ const height=Math.min(scroller.clientHeight,Math.max(24,scroller.clientHeight**2/scroller.scrollHeight))
  thumb.style.height=height+'px'
- thumb.style.transform=`translateY(${rows.scrollTop/range*(rows.clientHeight-height)}px)`
+ thumb.style.transform=`translateY(${scroller.scrollTop/range*(scroller.clientHeight-height)}px)`
 }
-rows.addEventListener('scroll',updateThumb)
-new ResizeObserver(updateThumb).observe(rows)
+function attachScrollThumb(scroller,thumb){
+ const update=()=>updateScrollThumb(scroller,thumb)
+ scroller.addEventListener('scroll',update)
+ new ResizeObserver(update).observe(scroller)
+ return update
+}
+const updateThumb=attachScrollThumb(rows,q('.scroll-thumb'))
+const transferResize=new ResizeObserver(([{target}])=>updateScrollThumb(target,target.nextElementSibling))
 
 let en=false, seq=0, timer, trigger
 let language='system', theme='system'
@@ -243,32 +249,56 @@ function attachGrip(row,index,name){
     const bounds=rows.getBoundingClientRect()
     const boxes=siblings.map(s=>s.getBoundingClientRect())
     const source=boxes[index], start=e.clientY
-    const visible=boxes.map((r,j)=>r.bottom>bounds.top && r.top<bounds.bottom?j:null).filter(j=>j!==null)
-    let target=index, active=false
-    function update(y){
-      const offset=y-start
-      const center=source.top+source.height/2+offset
-      const distance=j=>Math.abs(boxes[j].top+boxes[j].height/2-center)
-      target=visible.reduce((nearest,j)=>distance(j)<distance(nearest)?j:nearest,index)
-      row.style.transform='translateY('+offset+'px)'
+    const initialScroll=rows.scrollTop
+    const header=row.parentNode.querySelector('.section')
+    const limit=initialScroll+boxes.at(-1).bottom-bounds.bottom
+    let target=index, active=false, frame, lastFrame, pointer=start
+    function update(){
+      const scrolled=rows.scrollTop-initialScroll
+      const top=Math.max(bounds.top,header.getBoundingClientRect().bottom)
+      const center=source.top+source.height/2+pointer-start
+      const distance=j=>Math.abs(boxes[j].top+boxes[j].height/2-scrolled-center)
+      const visible=boxes.map((r,j)=>r.bottom-scrolled>top && r.top-scrolled<bounds.bottom?j:null)
+        .filter(j=>j!==null)
+      if(visible.length)target=visible.reduce((nearest,j)=>distance(j)<distance(nearest)?j:nearest)
+      const liftedTop=Math.max(top,Math.min(bounds.bottom-source.height,source.top+pointer-start))
+      row.style.transform='translateY('+(liftedTop-source.top+scrolled)+'px)'
       siblings.forEach((s,j)=>{
         if(j===index)return
         const shift=j>index && j<=target?-source.height:j>=target && j<index?source.height:0
         s.style.transform=shift?'translateY('+shift+'px)':''
       })
     }
+    function autoscroll(now){
+      const top=Math.max(bounds.top,header.getBoundingClientRect().bottom)
+      const zone=Math.min(64,(bounds.bottom-top)/2)
+      if(lastFrame!==undefined && zone>0){
+        const edge=Math.max(-1,Math.min(1,(pointer<top+zone?pointer-top-zone:Math.max(0,pointer-bounds.bottom+zone))/zone))
+        const step=Math.sign(edge)*edge**2*768*Math.min(.05,(now-lastFrame)/1000)
+        if(step<0 || (step>0 && rows.scrollTop<limit)){
+          rows.scrollTop+=step>0?Math.min(step,limit-rows.scrollTop):step
+          update()
+        }
+      }
+      lastFrame=now
+      frame=requestAnimationFrame(autoscroll)
+    }
     handle.onpointermove=event=>{
       if(event.pointerId!==e.pointerId)return
-      if(!active && Math.abs(event.clientY-start)>4){
+      pointer=event.clientY
+      if(!active && Math.abs(pointer-start)>4){
         active=true
+        toast.hidden=true
         row.classList.add('lifting')
+        frame=requestAnimationFrame(autoscroll)
       }
-      if(active)update(event.clientY)
+      if(active)update()
     }
     function end(event){
       if(event.pointerId!==e.pointerId)return
       const drop=event.type==='pointerup' && active
-      if(drop)update(event.clientY)
+      cancelAnimationFrame(frame)
+      if(drop){pointer=event.clientY;update()}
       siblings.forEach(s=>s.style.transform='')
       row.classList.remove('lifting')
       handle.onpointermove=handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=null
@@ -277,8 +307,9 @@ function attachGrip(row,index,name){
     handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=end
   }
 }
-function close(){veil.hidden=true;for(let x of root.children) x.inert=false;trigger?.focus()}
+function close(){transferResize.disconnect();veil.hidden=true;for(let x of root.children) x.inert=false;trigger?.focus()}
 function open(title,{showTitle=true}={}){
+ transferResize.disconnect()
  if(veil.hidden){trigger=document.activeElement;toast.hidden=true}
  veil.hidden=false
  for(const child of root.children)child.inert=child!==veil
@@ -649,7 +680,7 @@ function editGroups(){
  }
 }
 function transferItems(){
- const title=tr('Переместить или скопировать товары','Move or copy items')
+ const title=tr('Переместить / Скопировать','Move / Copy')
  const source=l
  const targets=lists.filter(x=>x!==source)
  const selected=new Set()
@@ -660,7 +691,12 @@ function transferItems(){
        'Create another list to copy or move items.'))
      return
    }
-   const options=el(sheet,'div','transfer-options')
+   const scroll=el(sheet,'div','transfer-scroll')
+   const options=el(scroll,'div','transfer-options')
+   const thumb=el(scroll,'div','scroll-thumb')
+   thumb.setAttribute('aria-hidden','true')
+   options.addEventListener('scroll',()=>updateScrollThumb(options,thumb))
+   transferResize.observe(options)
    const count=el(sheet,'p','setting')
    count.setAttribute('aria-live','polite')
    const next=btn(sheet,null,tr('Далее','Next'),showTargets,'sel')
@@ -728,8 +764,7 @@ function confirmDelete(){
 q('.more').onclick=()=>{
  open(tr('Действия списка','List actions'),{showTitle:false})
  group(tr('Файлы и обмен','Files and sharing'))
- btn(sheet,null,tr('Сохранить полный список','Save full list'),saveFile)
- btn(sheet,null,tr('Скопировать товары из «Купить»','Copy items from “To buy”'),async()=>{
+ btn(sheet,null,tr('Скопировать в буфер обмена','Copy to clipboard'),async()=>{
    const value=l.a.map(x=>{
      const name=x.name.replace(/[\r\n]+/g,' ')
      const note=x.note.trim().replace(/[\r\n]+/g,' ')
@@ -737,15 +772,16 @@ q('.more').onclick=()=>{
    }).join('\n')
    try{await navigator.clipboard.writeText(value);close()}
    catch{
-     open(tr('Скопировать товары из «Купить»','Copy items from “To buy”'))
+     open(tr('Скопировать в буфер обмена','Copy to clipboard'))
      const field=el(sheet,'textarea','setting')
      field.readOnly=true
      field.value=value
      field.select()
    }
  })
+ btn(sheet,null,tr('Сохранить полный список','Save full list'),saveFile)
  group(tr('Товары и группы','Items and groups'))
- btn(sheet,null,tr('Переместить или скопировать товары','Move or copy items'),transferItems)
+ btn(sheet,null,tr('Переместить / скопировать товары','Move / copy items'),transferItems)
  btn(sheet,null,tr('Редактировать группы','Edit groups'),editGroups)
  group(tr('Удаление списка','Delete list'))
  btn(sheet,null,tr('Удалить список','Delete list'),confirmDelete,'danger')

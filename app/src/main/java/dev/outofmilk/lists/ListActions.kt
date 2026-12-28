@@ -2,6 +2,7 @@ package dev.outofmilk.lists
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
@@ -94,7 +95,8 @@ internal fun ColumnScope.TransferPanel(
     val selectedIds = selected.toSet()
     val target = targets.firstOrNull { it.info.id == targetId }
 
-    Heading(str(R.string.transfer_items))
+    val itemScroll = rememberLazyListState()
+    Heading(str(R.string.transfer_title))
     if (busy) {
         LinearProgressIndicator(Modifier.fillMaxWidth())
         return
@@ -130,7 +132,12 @@ internal fun ColumnScope.TransferPanel(
         val sections = remember(source, locale) {
             listOf(source.section(false, locale = locale), source.section(true, locale = locale))
         }
-        LazyColumn(Modifier.weight(1f, fill = false)) {
+        LazyColumn(
+            Modifier.weight(1f, fill = false)
+                .listScrollIndicator(itemScroll, MaterialTheme.colorScheme.primary)
+                .padding(end = 8.dp),
+            state = itemScroll
+        ) {
             sections.forEachIndexed { index, products ->
                 item {
                     Text(

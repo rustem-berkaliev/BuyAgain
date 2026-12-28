@@ -3,6 +3,7 @@ package dev.outofmilk.lists
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
@@ -98,18 +99,18 @@ internal val LightHeaderColor = Color(0xff793538)
 private enum class Panel { LISTS, MENU, NEW, EDIT, DELETE, IMPORT, LANGUAGE, THEME, ABOUT, GROUPS, TRANSFER }
 
 @Composable
-private fun Shopping(
+internal fun Shopping(
     model: ListsModel,
     version: String,
     language: AppLanguage,
     theme: AppTheme,
     setLanguage: (AppLanguage) -> Unit,
-    setTheme: (AppTheme) -> Unit
+    setTheme: (AppTheme) -> Unit,
+    preferences: SharedPreferences = LocalContext.current.getSharedPreferences("lists", Context.MODE_PRIVATE)
 ) {
     val lists by model.lists.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
-    val preferences = remember(context) { context.getSharedPreferences("lists", Context.MODE_PRIVATE) }
     var selected by remember { mutableStateOf(preferences.getString("lastListId", "")) }
     val current = lists.find { it.info.id == selected } ?: lists.firstOrNull()
     var panel by remember { mutableStateOf<Panel?>(null) }
@@ -249,16 +250,16 @@ private fun Shopping(
                 }
                 Panel.MENU -> {
                     MenuGroup(str(R.string.menu_files), showDivider = false)
-                    MenuAction(str(R.string.save_full_list)) {
-                        exportId = info.id
-                        panel = null
-                        save.launch(current.exportFileName())
-                    }
                     MenuAction(str(R.string.copy_buy_items)) {
                         val clipboard = context.getSystemService(ClipboardManager::class.java)
                         clipboard.setPrimaryClip(ClipData.newPlainText(info.name, model.latest(current).buyText(locale)))
                         if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, R.string.copied, Toast.LENGTH_SHORT).show()
                         panel = null
+                    }
+                    MenuAction(str(R.string.save_full_list)) {
+                        exportId = info.id
+                        panel = null
+                        save.launch(current.exportFileName())
                     }
 
                     MenuGroup(str(R.string.menu_items))

@@ -2,7 +2,9 @@ package dev.outofmilk.lists
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.*
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.CircleShape
@@ -14,29 +16,35 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource as str
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.sign
 
 private data class DragPreview(
-    val id: String,
-    val offset: Float,
+    val top: Float,
+    val finger: Float,
     val from: Int,
     val to: Int,
     val height: Int
@@ -55,7 +63,7 @@ fun Products(basket: Basket, model: ListsModel, lists: () -> Unit, menu: () -> U
     var choose by remember { mutableStateOf(false) }
     var sorting by remember { mutableStateOf<Boolean?>(null) }
     var already by remember { mutableStateOf(false) }
-    var drag by remember { mutableStateOf<DragPreview?>(null) }
+    var drag by remember(basket.info.id) { mutableStateOf<DragPreview?>(null) }
     val state = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val dark = LocalDarkTheme.current
@@ -96,7 +104,7 @@ fun Products(basket: Basket, model: ListsModel, lists: () -> Unit, menu: () -> U
             Row(Modifier.weight(1f).clickable(onClick = lists).padding(vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ListGlyph(info.icon, tint = Color.White)
+                ListGlyph(info.icon, tint = Color.White, description = str(info.icon.label))
                 Text(info.name, Modifier.weight(1f, fill = false), color = Color.White,
                     fontSize = 25.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Canvas(Modifier.size(24.dp)) {
@@ -154,133 +162,204 @@ fun Products(basket: Basket, model: ListsModel, lists: () -> Unit, menu: () -> U
             }))
         if (already) Text(str(R.string.duplicate),Modifier.padding(horizontal = 16.dp),color = Color.White)
     }
+    val activeItems = remember(basket, locale) { basket.section(false, locale = locale) }
+    val checkedItems = remember(basket, locale) { basket.section(true, locale = locale) }
+    fun move(from: Int, to: Int) {
+        val reordered = activeItems.toMutableList()
+        reordered.add(to, reordered.removeAt(from))
+        model.change(basket, false) { it.manual(reordered) }
+    }
+    val currentMove by rememberUpdatedState(::move)
+    val positions = remember(activeItems) { activeItems.mapIndexed { i, item -> item.id to i }.toMap() }
+    val activeBackground = if (dark) Color(0xff1d342b) else Color(0xffe6f2e8)
+    val activeTone = if (dark) Color(0xff99dcbf) else Color(0xff226044)
     val indicatorColor = if (dark) Color(0xffe7b9b6) else LightHeaderColor
-    LazyColumn(
-        Modifier.fillMaxSize()
-            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-            .drawWithContent {
-                drawContent()
-                val indicator = state.scrollIndicatorState ?: return@drawWithContent
-                val content = indicator.contentSize
-                val viewport = indicator.viewportSize
-                if (content == Int.MAX_VALUE || viewport <= 0 ||
-                    (!state.canScrollForward && !state.canScrollBackward)
-                ) return@drawWithContent
-                val travel = (content - viewport).coerceAtLeast(1)
-                val fraction = when {
-                    !state.canScrollBackward -> 0f
-                    !state.canScrollForward -> 1f
-                    else -> (indicator.scrollOffset / travel.toFloat()).coerceIn(0f, 1f)
-                }
-                val width = 4.dp.toPx()
-                val height = (size.height * viewport / content.coerceAtLeast(viewport))
-                    .coerceIn(24.dp.toPx().coerceAtMost(size.height), size.height)
-                drawRoundRect(
-                    color = indicatorColor.copy(alpha = 0.8f),
-                    topLeft = Offset(size.width - width - 2.dp.toPx(), (size.height - height) * fraction),
-                    size = Size(width, height),
-                    cornerRadius = CornerRadius(width / 2)
-                )
-            },
-        state = state
-    ) {
-        if (term.isNotEmpty()) item {
-            Surface {
-                Column {
-                    val name = term.substringBeforeLast(" #","").trim()
-                    if (name.isNotEmpty()) groups.filter { it.key().startsWith(term.substringAfterLast(" #").key()) }
-                        .take(4).forEach { group ->
-                            Choice("$name · $group") { editor = Item(listId = info.id,name = name,group = group) }
+
+    fun updateTarget(preview: DragPreview): DragPreview {
+        val layout = state.layoutInfo
+        val top = layout.visibleItemsInfo.firstOrNull { it.key == "header-false" }
+            ?.let { (it.offset + it.size).coerceAtLeast(0) } ?: 0
+        val center = preview.top + preview.height / 2f
+        val nearest = layout.visibleItemsInfo
+            .filter { it.key in positions && it.offset + it.size > top && it.offset < layout.viewportEndOffset }
+            .minByOrNull { abs(it.offset + it.size / 2f - center) }
+        return if (nearest == null) preview else preview.copy(to = positions.getValue(nearest.key as String))
+    }
+    val refreshTarget by rememberUpdatedState(::updateTarget)
+
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    LaunchedEffect(drag?.from, activeItems) {
+        if (drag == null) return@LaunchedEffect
+        val edge = with(density) { 64.dp.toPx() }
+        var previousFrame = withFrameNanos { it }
+        while (true) {
+            val frame = withFrameNanos { it }
+            val elapsed = ((frame - previousFrame) / 1_000_000_000f).coerceAtMost(0.05f)
+            previousFrame = frame
+            val preview = drag ?: break
+            val layout = state.layoutInfo
+            val headerBottom = layout.visibleItemsInfo.firstOrNull { it.key == "header-false" }
+                ?.let { (it.offset + it.size).coerceAtLeast(0) } ?: 0
+            val bottom = layout.viewportEndOffset
+            val zone = edge.coerceAtMost((bottom - headerBottom) / 2f)
+            if (zone <= 0f) continue
+            val last = layout.visibleItemsInfo.firstOrNull { it.key == activeItems.last().id }
+            val distance = when {
+                preview.finger < headerBottom + zone && state.canScrollBackward ->
+                    -((headerBottom + zone - preview.finger) / zone).coerceAtMost(1f)
+                preview.finger > bottom - zone && (last == null || last.offset + last.size > bottom) ->
+                    ((preview.finger - (bottom - zone)) / zone).coerceAtMost(1f)
+                else -> 0f
+            }
+            if (distance != 0f) {
+                val step = sign(distance) * distance * distance * edge * 12 * elapsed
+                val limited = if (step > 0 && last != null) step.coerceAtMost((last.offset + last.size - bottom).toFloat()) else step
+                state.scrollBy(limited)
+                drag = drag?.let(refreshTarget)
+            }
+        }
+    }
+
+    Box(Modifier.fillMaxSize()
+        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+        .listScrollIndicator(state, indicatorColor)
+        .clipToBounds()
+        .pointerInput(activeItems, term, layoutDirection) {
+            if (term.isNotEmpty() || activeItems.size < 2) return@pointerInput
+            val gripWidth = 48.dp.toPx()
+            val inset = 6.dp.toPx()
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                val x = if (layoutDirection == LayoutDirection.Ltr) size.width - down.position.x else down.position.x
+                if (x !in inset..(inset + gripWidth)) return@awaitEachGesture
+                val rows = state.layoutInfo.visibleItemsInfo
+                val y = down.position.y
+                val header = rows.firstOrNull { it.key == "header-false" }
+                if (header != null && y >= header.offset && y < header.offset + header.size) return@awaitEachGesture
+                val row = rows.firstOrNull {
+                    it.key in positions && abs(y - (it.offset + it.size / 2f)) <= gripWidth / 2f
+                } ?: return@awaitEachGesture
+                val from = positions.getValue(row.key as String)
+                try {
+                    while (true) {
+                        val change = awaitPointerEvent(PointerEventPass.Initial).changes
+                            .firstOrNull { it.id == down.id } ?: break
+                        if (change.isConsumed) break
+                        if (!change.pressed) {
+                            drag?.let { if (it.to != from) currentMove(from, it.to) }
+                            break
                         }
-                    Choice(str(if (exact.isEmpty()) R.string.details else R.string.another)) {
-                        editor = Item(listId = info.id,name = term)
+                        val delta = change.position - down.position
+                        if (drag == null) {
+                            if (abs(delta.x) > viewConfiguration.touchSlop && abs(delta.x) > abs(delta.y)) break
+                            if (abs(delta.y) <= viewConfiguration.touchSlop) continue
+                            model.dismiss()
+                        }
+                        change.consume()
+                        drag = refreshTarget(DragPreview(row.offset + delta.y, change.position.y, from, from, row.size))
                     }
+                } finally {
+                    drag = null
                 }
             }
         }
-        for (done in listOf(false,true)) {
-            val bg = if (done) (if (dark) Color(0xff382b24) else Color(0xfff2e5d9))
-                else if (dark) Color(0xff1d342b) else Color(0xffe6f2e8)
-            val tone = if (done) (if (dark) Color(0xfff1c49e) else Color(0xff784929))
-                else if (dark) Color(0xff99dcbf) else Color(0xff226044)
-            val all = basket.section(done, locale = locale)
-            val visible = all.filter { it.matches(term) }
-            val order = if (done) info.checked else info.buy
-            stickyHeader(key = "header-$done") {
-                Row(Modifier.fillMaxWidth().background(bg).padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(str(if (done) R.string.checked else R.string.buy),color = tone,style = MaterialTheme.typography.titleMedium)
-                    SectionCount(
-                        text = if (term.isEmpty()) all.size.toString() else str(R.string.count, visible.size, all.size),
-                        textColor = bg,
-                        background = tone
-                    )
-                    Spacer(Modifier.weight(1f))
-                    TextButton({ sorting = done }) { Text("⇅ " + str(order.label()),color = tone) }
-                }
-            }
-            if (visible.isEmpty()) item {
-                Text(str(if (term.isEmpty()) R.string.empty else R.string.missing),
-                    Modifier.fillMaxWidth().background(bg).padding(18.dp),color = tone)
-            }
-            visible.forEachIndexed { index,product ->
-                if (order == Order.GROUP && visible.getOrNull(index-1)?.group != product.group) {
-                    item { Text(product.group.ifEmpty { str(R.string.none) },
-                        Modifier.fillMaxWidth().background(bg).padding(16.dp,6.dp),color = tone) }
-                }
-                item(key = product.id) {
-                    val next = visible.getOrNull(index + 1)
-                    val divider = next != null && (order != Order.GROUP || next.group == product.group)
-                    val lifted = drag?.id == product.id
-                    val shift by key(index) {
-                        animateFloatAsState(
-                            targetValue = if (done) 0f else drag?.shift(index) ?: 0f,
-                            label = "Row shift"
-                        )
+    ) {
+        LazyColumn(Modifier.fillMaxSize(), state = state, userScrollEnabled = drag == null) {
+            if (term.isNotEmpty()) item {
+                Surface {
+                    Column {
+                        val name = term.substringBeforeLast(" #","").trim()
+                        if (name.isNotEmpty()) groups.filter { it.key().startsWith(term.substringAfterLast(" #").key()) }
+                            .take(4).forEach { group ->
+                                Choice("$name · $group") { editor = Item(listId = info.id,name = name,group = group) }
+                            }
+                        Choice(str(if (exact.isEmpty()) R.string.details else R.string.another)) {
+                            editor = Item(listId = info.id,name = term)
+                        }
                     }
-                    Row(Modifier.fillMaxWidth()
-                        .zIndex(if (lifted) 1f else 0f)
-                        .graphicsLayer {
-                            translationY = if (lifted) drag?.offset ?: 0f else shift
-                            shadowElevation = if (lifted) 6.dp.toPx() else 0f
-                        }
-                        .background(bg)
-                        .drawBehind {
-                            val start = 54.dp.toPx()
-                            val end = size.width - 16.dp.toPx()
-                            if (divider) drawLine(tone.copy(alpha = 0.22f),
-                                Offset(start, size.height - 0.5f), Offset(end, size.height - 0.5f))
-                        }
-                        .padding(horizontal = 6.dp),
+                }
+            }
+            for (done in listOf(false,true)) {
+                val bg = if (done) (if (dark) Color(0xff382b24) else Color(0xfff2e5d9))
+                    else activeBackground
+                val tone = if (done) (if (dark) Color(0xfff1c49e) else Color(0xff784929))
+                    else activeTone
+                val all = if (done) checkedItems else activeItems
+                val visible = all.filter { it.matches(term) }
+                val order = if (done) info.checked else info.buy
+                stickyHeader(key = "header-$done") {
+                    Row(Modifier.fillMaxWidth().background(bg).padding(horizontal = 16.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(48.dp).semantics {
-                            contentDescription = product.name
-                            toggleableState = androidx.compose.ui.state.ToggleableState(done)
-                        }.combinedClickable(role = Role.Checkbox, onLongClick = {}, onClick = {
-                            if (done && term.isNotEmpty()) add(product)
-                            else model.change(basket) { it.toggle(product, locale) }
-                        }), contentAlignment = Alignment.Center) {
-                            Checkbox(done,null,colors = CheckboxDefaults.colors(
-                                checkedColor = tone,uncheckedColor = tone,checkmarkColor = bg))
+                        Text(str(if (done) R.string.checked else R.string.buy),color = tone,style = MaterialTheme.typography.titleMedium)
+                        SectionCount(
+                            text = if (term.isEmpty()) all.size.toString() else str(R.string.count, visible.size, all.size),
+                            textColor = bg,
+                            background = tone
+                        )
+                        Spacer(Modifier.weight(1f))
+                        TextButton({ sorting = done }) { Text("⇅ " + str(order.label()),color = tone) }
+                    }
+                }
+                if (visible.isEmpty()) item {
+                    Text(str(if (term.isEmpty()) R.string.empty else R.string.missing),
+                        Modifier.fillMaxWidth().background(bg).padding(18.dp),color = tone)
+                }
+                visible.forEachIndexed { index,product ->
+                    if (order == Order.GROUP && visible.getOrNull(index-1)?.group != product.group) {
+                        item { Text(product.group.ifEmpty { str(R.string.none) },
+                            Modifier.fillMaxWidth().background(bg).padding(16.dp,6.dp),color = tone) }
+                    }
+                    item(key = product.id) {
+                        val next = visible.getOrNull(index + 1)
+                        val divider = next != null && (order != Order.GROUP || next.group == product.group)
+                        val shift by key(index) {
+                            animateFloatAsState(
+                                targetValue = if (done) 0f else drag?.shift(index) ?: 0f,
+                                label = "Row shift"
+                            )
                         }
-                        Column(Modifier.weight(1f).heightIn(min = 54.dp)
-                            .combinedClickable(onLongClick = {}, onClick = { editor = product })
-                            .padding(vertical = 6.dp),verticalArrangement = Arrangement.Center) {
-                            Text(product.name,color = if (dark) Color.White else Color(0xff292323),fontSize = 17.sp)
-                            if (product.note.isNotEmpty()) Text(product.note,color = tone,fontSize = 14.sp,
-                                maxLines = 1,overflow = TextOverflow.Ellipsis)
-                            if (!done && term.isNotEmpty()) Text(str(R.string.duplicate),color = tone,fontSize = 13.sp)
-                        }
-                        if (!done && term.isEmpty() && all.size > 1) {
-                            Grip(index, all, state, tone, { drag = it }) { target ->
-                                val moved = all.toMutableList()
-                                moved.add(target,moved.removeAt(index))
-                                model.change(basket,false) { it.manual(moved) }
+                        val lifted = !done && drag?.from == index
+                        ProductRow(
+                            product, bg, tone, divider, term.isNotEmpty(),
+                            Modifier.graphicsLayer {
+                                translationY = shift
+                                alpha = if (lifted) 0f else 1f
+                            },
+                            toggle = {
+                                if (done && term.isNotEmpty()) add(product)
+                                else model.change(basket) { it.toggle(product, locale) }
+                            },
+                            edit = { editor = product }
+                        ) {
+                            if (!done && term.isEmpty() && all.size > 1) {
+                                Grip(index, all, tone) { move(index, it) }
                             }
                         }
                     }
                 }
             }
+        }
+        val liftedShape = MaterialTheme.shapes.small
+        drag?.let { preview ->
+            val product = activeItems.getOrNull(preview.from) ?: return@let
+            ProductRow(
+                product, if (dark) Color(0xff294438) else activeBackground, activeTone,
+                divider = false, searching = false,
+                modifier = Modifier.clearAndSetSemantics {}
+                    .graphicsLayer {
+                        val layout = state.layoutInfo
+                        val top = layout.visibleItemsInfo.firstOrNull { it.key == "header-false" }
+                            ?.let { (it.offset + it.size).coerceAtLeast(0) } ?: 0
+                        translationY = preview.top.coerceIn(
+                            top.toFloat(), (layout.viewportEndOffset - preview.height).coerceAtLeast(top).toFloat()
+                        )
+                        shadowElevation = if (dark) 0f else 8.dp.toPx()
+                        shape = liftedShape
+                        clip = true
+                    },
+                toggle = {}, edit = {}
+            ) { GripBars(activeTone) }
         }
     }
     sorting?.let { done ->
@@ -340,65 +419,63 @@ private fun Order.label() = when (this) {
 }
 
 @Composable
-private fun Grip(
-    index: Int,
-    items: List<Item>,
-    state: LazyListState,
-    color: Color,
-    preview: (DragPreview?) -> Unit,
-    move: (Int) -> Unit
+private fun ProductRow(
+    product: Item,
+    background: Color,
+    tone: Color,
+    divider: Boolean,
+    searching: Boolean,
+    modifier: Modifier,
+    toggle: () -> Unit,
+    edit: () -> Unit,
+    grip: @Composable () -> Unit
 ) {
-    val id = items[index].id
-    val currentMove by rememberUpdatedState(move)
-    val currentPreview by rememberUpdatedState(preview)
+    Row(modifier.fillMaxWidth().background(background)
+        .drawBehind {
+            if (divider) drawLine(
+                tone.copy(alpha = 0.22f),
+                Offset(54.dp.toPx(), size.height - 0.5f),
+                Offset(size.width - 16.dp.toPx(), size.height - 0.5f)
+            )
+        }.padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(48.dp).semantics {
+            contentDescription = product.name
+            toggleableState = androidx.compose.ui.state.ToggleableState(product.done)
+        }.combinedClickable(role = Role.Checkbox, onLongClick = {}, onClick = toggle),
+            contentAlignment = Alignment.Center) {
+            Checkbox(product.done, null, colors = CheckboxDefaults.colors(
+                checkedColor = tone, uncheckedColor = tone, checkmarkColor = background))
+        }
+        Column(Modifier.weight(1f).heightIn(min = 54.dp)
+            .combinedClickable(onLongClick = {}, onClick = edit)
+            .padding(vertical = 6.dp), verticalArrangement = Arrangement.Center) {
+            Text(product.name, color = if (LocalDarkTheme.current) Color.White else Color(0xff292323), fontSize = 17.sp)
+            if (product.note.isNotEmpty()) Text(product.note, color = tone, fontSize = 14.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!product.done && searching) Text(str(R.string.duplicate), color = tone, fontSize = 13.sp)
+        }
+        grip()
+    }
+}
+
+@Composable
+private fun Grip(index: Int, items: List<Item>, color: Color, move: (Int) -> Unit) {
     val up = str(R.string.up)
     val down = str(R.string.down)
     val label = str(R.string.move) + " " + items[index].name
-    Box(Modifier.size(48.dp).semantics {
+    GripBars(color, Modifier.semantics {
         contentDescription = label
         customActions = buildList {
             if (index > 0) add(CustomAccessibilityAction(up) { move(index - 1); true })
             if (index < items.lastIndex) add(CustomAccessibilityAction(down) { move(index + 1); true })
         }
-    }.pointerInput(items) {
-        val positions = items.mapIndexed { i, item -> item.id to i }.toMap()
-        var delta = 0f
-        var target = index
-        var dragging = false
-        try {
-            detectDragGestures(
-                onDragStart = {
-                    dragging = true
-                    delta = 0f
-                    target = index
-                    currentPreview(DragPreview(id, delta, index, index, 0))
-                },
-                onDragCancel = {
-                    dragging = false
-                    currentPreview(null)
-                },
-                onDragEnd = {
-                    dragging = false
-                    currentPreview(null)
-                    if (target != index) currentMove(target)
-                }
-            ) { change, amount ->
-                change.consume()
-                delta += amount.y
-                val rows = state.layoutInfo.visibleItemsInfo
-                val source = rows.find { it.key == id }
-                if (source != null) {
-                    val center = source.offset + source.size / 2f + delta
-                    val nearest = rows.filter { it.key in positions }
-                        .minBy { kotlin.math.abs(it.offset + it.size / 2f - center) }
-                    target = positions.getValue(nearest.key as String)
-                    currentPreview(DragPreview(id, delta, index, target, source.size))
-                }
-            }
-        } finally {
-            if (dragging) currentPreview(null)
-        }
-    }, contentAlignment = Alignment.Center) {
+    })
+}
+
+@Composable
+private fun GripBars(color: Color, modifier: Modifier = Modifier) {
+    Box(modifier.size(48.dp), contentAlignment = Alignment.Center) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             repeat(2) { Spacer(Modifier.size(20.dp, 2.dp).background(color, MaterialTheme.shapes.small)) }
         }
@@ -469,3 +546,29 @@ private fun GroupField(group: String, groups: List<String>, change: (String) -> 
         }
     }
 }
+
+internal fun Modifier.listScrollIndicator(state: LazyListState, color: Color): Modifier =
+    drawWithContent {
+        drawContent()
+        val indicator = state.scrollIndicatorState ?: return@drawWithContent
+        val content = indicator.contentSize
+        val viewport = indicator.viewportSize
+        if (content == Int.MAX_VALUE || viewport <= 0 ||
+            (!state.canScrollForward && !state.canScrollBackward)
+        ) return@drawWithContent
+        val travel = (content - viewport).coerceAtLeast(1)
+        val fraction = when {
+            !state.canScrollBackward -> 0f
+            !state.canScrollForward -> 1f
+            else -> (indicator.scrollOffset / travel.toFloat()).coerceIn(0f, 1f)
+        }
+        val width = 4.dp.toPx()
+        val height = (size.height * viewport / content.coerceAtLeast(viewport))
+            .coerceIn(24.dp.toPx().coerceAtMost(size.height), size.height)
+        drawRoundRect(
+            color = color.copy(alpha = 0.8f),
+            topLeft = Offset(size.width - width - 2.dp.toPx(), (size.height - height) * fraction),
+            size = Size(width, height),
+            cornerRadius = CornerRadius(width / 2)
+        )
+    }

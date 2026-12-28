@@ -12,7 +12,7 @@ plugins {
     id("com.google.devtools.ksp") version "2.3.6"
 }
 
-val versionSeries = "0.2"
+val versionSeries = "0.3"
 
 @DisableCachingByDefault(because = "Allocates a local build number when packaging the app")
 abstract class WriteBuildNumber : DefaultTask() {
@@ -108,4 +108,8 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation(platform("androidx.compose:compose-bom:2025.12.00"))
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

@@ -26,6 +26,11 @@ val ListIcon.label: Int
     }
 
 @Composable
-fun ListGlyph(icon: ListIcon, modifier: Modifier = Modifier, tint: Color = LocalContentColor.current) {
-    Icon(painterResource(icon.drawable), null, modifier, tint)
+fun ListGlyph(
+    icon: ListIcon,
+    modifier: Modifier = Modifier,
+    tint: Color = LocalContentColor.current,
+    description: String? = null
+) {
+    Icon(painterResource(icon.drawable), description, modifier, tint)
 }

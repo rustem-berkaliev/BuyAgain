@@ -52,11 +52,12 @@
     <string name="import_error">Не удалось импортировать файл. Выберите JSON OutOfMilk или CSV старого Out of Milk в UTF-8.</string>
     <string name="export_error">Не удалось сохранить список.</string>
     <string name="menu_items">Товары и группы</string>
-    <string name="transfer_items">Переместить или скопировать товары</string>
+    <string name="transfer_items">Переместить / скопировать товары</string>
+    <string name="transfer_title">Переместить / Скопировать</string>
     <string name="edit_groups">Редактировать группы</string>
     <string name="menu_files">Файлы и обмен</string>
     <string name="save_full_list">Сохранить полный список</string>
-    <string name="copy_buy_items">Скопировать товары из «Купить»</string>
+    <string name="copy_buy_items">Скопировать в буфер обмена</string>
     <string name="copied">Товары скопированы</string>
     <string name="menu_delete">Удаление списка</string>
     <string name="menu_app">Приложение</string>

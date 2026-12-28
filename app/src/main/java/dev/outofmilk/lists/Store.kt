@@ -70,7 +70,7 @@ abstract class MilkDatabase : RoomDatabase() {
     abstract fun lists(): ListsDao
 }
 
-private val iconMigration = object : Migration(1, 2) {
+internal val iconMigration = object : Migration(1, 2) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE ShoppingList ADD COLUMN icon TEXT NOT NULL DEFAULT 'GENERAL'")
     }

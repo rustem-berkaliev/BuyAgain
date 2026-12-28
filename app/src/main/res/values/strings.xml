@@ -54,11 +54,12 @@
     <string name="import_error">Could not import the file. Choose an OutOfMilk JSON or legacy CSV file in UTF-8.</string>
     <string name="export_error">Could not save the list.</string>
     <string name="menu_items">Items and groups</string>
-    <string name="transfer_items">Move or copy items</string>
+    <string name="transfer_items">Move / copy items</string>
+    <string name="transfer_title">Move / Copy</string>
     <string name="edit_groups">Edit groups</string>
     <string name="menu_files">Files and sharing</string>
     <string name="save_full_list">Save full list</string>
-    <string name="copy_buy_items">Copy items from “To buy”</string>
+    <string name="copy_buy_items">Copy to clipboard</string>
     <string name="copied">Items copied</string>
     <string name="menu_delete">List deletion</string>
     <string name="menu_app">Application</string>
