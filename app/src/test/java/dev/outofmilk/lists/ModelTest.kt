@@ -4,7 +4,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ModelTest {
-    private val source = parseText("[ ] Хлеб\n[ ] Вода\n[x] Мёд\n[x] Бананы","Prisma")
+    private val source = basket("Prisma", listOf("Хлеб", "Вода"), listOf("Мёд", "Бананы"))
 
     @Test fun manualSurvivesSortAndReturn() {
         val manual = source.manual(source.section(false, Order.DESC))
@@ -20,7 +20,7 @@ class ModelTest {
     }
 
     @Test fun duplicatesAndFilter() {
-        val basket = parseText("Молоко\n☑ Молоко","Дом")
+        val basket = basket("Дом", listOf("Молоко"), listOf("Молоко"))
         val milk = basket.exact("молоко")
         assertEquals(2,milk.size)
         assertNotEquals(milk[0].id,milk[1].id)
@@ -29,18 +29,6 @@ class ModelTest {
         val restored = checked.toggle(checked.items.first())
         assertEquals(milk.last().id,restored.section(true).single().id)
         assertTrue(milk.last().copy(note = "Без лактозы").matches("ЛАКТ"))
-    }
-
-    @Test fun transfer() {
-        assertFalse(hasMarkers("Молоко\nКиви"))
-        assertTrue(hasMarkers("Хлеб\n [x] Киви"))
-        val imported = parseText("☐ Киви\n☑ Киви\n[X] Киви\nМанго #фр","A")
-        val copy = parseText(imported.exportText(),"B")
-        assertNotEquals(imported.info.id,copy.info.id)
-        assertEquals(4,copy.items.map { it.id }.distinct().size)
-        assertEquals(2,copy.section(true).size)
-        assertEquals(3,copy.exact("Киви").size)
-        assertEquals(imported.exportText(),copy.exportText())
     }
 
     @Test fun groupAndCommentSurviveToggle() {
@@ -52,9 +40,12 @@ class ModelTest {
         val back = moved.toggle(moved.section(false).first())
         assertEquals(fruit,back.section(true).first())
         assertTrue(fruit.matches("фру"))
-        assertEquals(0,back.prepend(back.section(true)).section(true).size)
     }
 
-    @Test(expected = IllegalArgumentException::class)
-    fun emptyImport() { parseText("  \n[x] ","empty") }
+
+    private fun basket(name: String, active: List<String>, checked: List<String>): Basket {
+        val list = ShoppingList(name = name)
+        return Basket(list, active.map { Item(listId = list.id, name = it) } +
+            checked.map { Item(listId = list.id, name = it, done = true) })
+    }
 }

@@ -1,18 +1,9 @@
 package dev.outofmilk.lists
 
-import java.io.PushbackReader
+import java.io.Reader
 import java.util.Locale
 
-data class ListImport(val basket: Basket, val chooseSection: Boolean)
-
-fun parseListImport(text: String, name: String, isCsv: Boolean = false): ListImport {
-    val content = text.removePrefix("\uFEFF")
-    val header = content.lineSequence().first().split(',').map(::csvColumn)
-    if (!isCsv && !header.containsAll(listOf("description", "done"))) {
-        return ListImport(parseText(content, name), !hasMarkers(content))
-    }
-
-    require('\u0000' !in content && '\uFFFD' !in content)
+fun parseCsv(content: Reader, name: String): Basket {
     val rows = csvRows(content).iterator()
     require(rows.hasNext())
     val columns = rows.next().map(::csvColumn)
@@ -43,24 +34,26 @@ fun parseListImport(text: String, name: String, isCsv: Boolean = false): ListImp
         )
     }
     require(items.isNotEmpty())
-    return ListImport(Basket(list, items), chooseSection = false)
+    return Basket(list, items)
 }
 
 private fun csvColumn(value: String) = value.trim().removeSurrounding("\"").lowercase(Locale.ROOT)
 
-private fun csvRows(text: String): Sequence<List<String>> = sequence {
-    val reader = PushbackReader(text.reader())
-    var next = reader.read()
+private fun csvRows(content: Reader): Sequence<List<String>> = sequence {
+    fun readCharacter(): Int = content.read().also {
+        require(it != '\u0000'.code && it != '\uFFFD'.code)
+    }
+    var next = readCharacter()
     while (next >= 0) {
         val row = mutableListOf<String>()
         do {
             val field = StringBuilder()
             if (next == '"'.code) {
                 while (true) {
-                    next = reader.read()
+                    next = readCharacter()
                     require(next >= 0)
                     if (next == '"'.code) {
-                        next = reader.read()
+                        next = readCharacter()
                         if (next != '"'.code) break
                     }
                     field.append(next.toChar())
@@ -70,18 +63,18 @@ private fun csvRows(text: String): Sequence<List<String>> = sequence {
                 while (next >= 0 && next.toChar() !in ",\r\n") {
                     require(next != '"'.code)
                     field.append(next.toChar())
-                    next = reader.read()
+                    next = readCharacter()
                 }
             }
             row.add(field.toString())
             if (next != ','.code) break
-            next = reader.read()
+            next = readCharacter()
         } while (true)
         if (next == '\r'.code) {
-            next = reader.read()
-            if (next == '\n'.code) next = reader.read()
+            next = readCharacter()
+            if (next == '\n'.code) next = readCharacter()
         } else if (next == '\n'.code) {
-            next = reader.read()
+            next = readCharacter()
         }
         yield(row)
     }

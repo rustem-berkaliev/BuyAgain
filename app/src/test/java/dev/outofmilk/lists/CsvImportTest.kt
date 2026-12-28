@@ -7,24 +7,22 @@ import org.junit.Test
 class CsvImportTest {
     @Test fun importsProvidedOutOfMilkExport() {
         val text = File("../test-data/import/oom_list_export.csv").readText()
-        val result = parseListImport(text, "OutOfMilk")
-        assertFalse(result.chooseSection)
-        assertEquals(67, result.basket.section(true).size)
-        assertTrue(result.basket.section(false).isEmpty())
-        assertTrue(result.basket.items.all { it.group.isEmpty() })
-        assertTrue(result.basket.items.any { it.name == "Мыло - Camay (Аромат черной орхидеи, 4 масел)" })
+        val result = parseListImport(text.reader(), "OutOfMilk", "oom_list_export.csv")
+        assertEquals(67, result.section(true).size)
+        assertTrue(result.section(false).isEmpty())
+        assertTrue(result.items.all { it.group.isEmpty() })
+        assertTrue(result.items.any { it.name == "Мыло - Camay (Аромат черной орхидеи, 4 масел)" })
     }
 
     @Test fun preservesMixedStatusesQuotesNewlinesAndDuplicates() {
         val result = parseListImport(
-            "\uFEFFdescription,done,note,category\r\n" +
+            ("\uFEFFdescription,done,note,category\r\n" +
                 "\"Чай, \"\"Эрл Грей\"\"\",False,\"2 пачки\r\nАкция\",Напитки\r\n" +
-                "\"Чай, \"\"Эрл Грей\"\"\",True,,Uncategorized",
-            "Импорт"
+                "\"Чай, \"\"Эрл Грей\"\"\",True,,Uncategorized").reader(),
+            "Импорт", "list.csv"
         )
-        val active = result.basket.section(false).single()
-        val checked = result.basket.section(true).single()
-        assertFalse(result.chooseSection)
+        val active = result.section(false).single()
+        val checked = result.section(true).single()
         assertEquals("Чай, \"Эрл Грей\"", active.name)
         assertEquals(active.name, checked.name)
         assertNotEquals(active.id, checked.id)
@@ -35,16 +33,11 @@ class CsvImportTest {
 
     @Test(expected = IllegalArgumentException::class)
     fun rejectsMissingStatus() {
-        parseListImport("description,done\nХлеб,", "Ошибка", isCsv = true)
+        parseListImport("description,done\nХлеб,".reader(), "Ошибка", "list.csv")
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun rejectsUnclosedQuotedField() {
-        parseListImport("description,done\n\"Хлеб,True", "Ошибка", isCsv = true)
-    }
-
-    @Test fun stillOffersSectionForPlainTextOnly() {
-        assertTrue(parseListImport("Молоко\nХлеб", "TXT").chooseSection)
-        assertFalse(parseListImport("[x] Молоко\nХлеб", "TXT").chooseSection)
+        parseListImport("description,done\n\"Хлеб,True".reader(), "Ошибка", "list.csv")
     }
 }

@@ -46,13 +46,13 @@ class MilkApp : Application() {
     val repository by lazy {
         val db = Room.databaseBuilder(this, MilkDatabase::class.java, "milk.db")
             .addMigrations(iconMigration).build()
-        Repository(db.lists(), getString(R.string.shopping))
+        Repository(db.lists()) { localized(appLanguage()).getString(R.string.shopping) }
     }
 }
 
-class Repository(private val dao: ListsDao, private val defaultName: String) {
+class Repository(private val dao: ListsDao, private val defaultName: () -> String) {
     val lists = dao.observe().onEach {
-        if (it.isEmpty()) dao.put(ShoppingList(name = defaultName))
+        if (it.isEmpty()) dao.put(ShoppingList(name = defaultName()))
     }.filter { it.isNotEmpty() }
 
     suspend fun save(basket: Basket) = dao.save(basket)
@@ -102,8 +102,10 @@ class ListsModel(private val repo: Repository) : ViewModel() {
         viewModelScope.launch { lock.withLock { repo.save(basket) } }
     }
 
+    fun latest(current: Basket): Basket = pending[current.info.id] ?: current
+
     fun change(current: Basket, reversible: Boolean = true, transform: (Basket) -> Basket) {
-        val before = pending[current.info.id] ?: current
+        val before = latest(current)
         save(transform(before), before.takeIf { reversible })
     }
 
