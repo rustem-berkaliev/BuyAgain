@@ -15,6 +15,8 @@ import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
@@ -61,7 +63,7 @@ fun Products(basket: Basket, model: ListsModel, lists: () -> Unit, menu: () -> U
     val info = basket.info
     val term = query.trim()
     val exact = basket.exact(term)
-    val groups = basket.items.map { it.group }.filter { it.isNotBlank() }.distinct().sorted()
+    val groups = basket.groupCounts().keys.sorted()
     fun reset() {
         query = ""
         already = false
@@ -82,7 +84,7 @@ fun Products(basket: Basket, model: ListsModel, lists: () -> Unit, menu: () -> U
 
     val statusBars = WindowInsets.statusBars
     val searchBackground = if (dark) Color(0xff4b3a40) else Color.Unspecified
-    Column(Modifier.fillMaxWidth().background(if (dark) Color(0xff55292e) else Color(0xff793538))
+    Column(Modifier.fillMaxWidth().background(if (dark) Color(0xff55292e) else LightHeaderColor)
         .drawBehind {
             val statusBarHeight = statusBars.getTop(this).toFloat().coerceAtMost(size.height)
             drawRect(Color.Black.copy(alpha = 0.12f), size = Size(size.width, statusBarHeight))
@@ -152,7 +154,36 @@ fun Products(basket: Basket, model: ListsModel, lists: () -> Unit, menu: () -> U
             }))
         if (already) Text(str(R.string.duplicate),Modifier.padding(horizontal = 16.dp),color = Color.White)
     }
-    LazyColumn(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),state = state) {
+    val indicatorColor = if (dark) Color(0xffe7b9b6) else LightHeaderColor
+    LazyColumn(
+        Modifier.fillMaxSize()
+            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+            .drawWithContent {
+                drawContent()
+                val indicator = state.scrollIndicatorState ?: return@drawWithContent
+                val content = indicator.contentSize
+                val viewport = indicator.viewportSize
+                if (content == Int.MAX_VALUE || viewport <= 0 ||
+                    (!state.canScrollForward && !state.canScrollBackward)
+                ) return@drawWithContent
+                val travel = (content - viewport).coerceAtLeast(1)
+                val fraction = when {
+                    !state.canScrollBackward -> 0f
+                    !state.canScrollForward -> 1f
+                    else -> (indicator.scrollOffset / travel.toFloat()).coerceIn(0f, 1f)
+                }
+                val width = 4.dp.toPx()
+                val height = (size.height * viewport / content.coerceAtLeast(viewport))
+                    .coerceIn(24.dp.toPx().coerceAtMost(size.height), size.height)
+                drawRoundRect(
+                    color = indicatorColor.copy(alpha = 0.8f),
+                    topLeft = Offset(size.width - width - 2.dp.toPx(), (size.height - height) * fraction),
+                    size = Size(width, height),
+                    cornerRadius = CornerRadius(width / 2)
+                )
+            },
+        state = state
+    ) {
         if (term.isNotEmpty()) item {
             Surface {
                 Column {

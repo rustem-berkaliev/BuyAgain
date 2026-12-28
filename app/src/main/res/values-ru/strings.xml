@@ -63,10 +63,28 @@
     <string name="language">Язык интерфейса</string>
     <string name="language_system">Как на устройстве</string>
     <string name="language_russian">Русский</string>
-    <string name="language_english">English</string>
-    <string name="theme">Тема</string>
+    <string name="language_english">Английский</string>
+    <string name="theme">Тема приложения</string>
     <string name="theme_system">Системная</string>
     <string name="theme_light">Светлая</string>
     <string name="theme_dark">Тёмная</string>
     <string name="about">О приложении</string>
+    <string name="confirm_delete_group">Удалить группу «%1$s»? Товары останутся без группы.</string>
+    <string name="delete_group">Удалить группу</string>
+    <string name="no_groups">Групп пока нет</string>
+    <string name="group_conflict">Группа с таким названием уже есть. Введите другое название.</string>
+    <string name="back">Назад</string>
+    <string name="next">Далее</string>
+    <string name="copy">Скопировать</string>
+    <string name="choose_target_list">Выберите целевой список</string>
+    <string name="no_target_lists">Создайте ещё один список, чтобы скопировать или переместить товары.</string>
+    <string name="selected_items">Выбрано: %1$d</string>
+    <string name="items_moved">Товары перемещены</string>
+    <string name="transfer_error">Не удалось перенести товары. Попробуйте ещё раз.</string>
+    <plurals name="group_item_count">
+        <item quantity="one">%d товар</item>
+        <item quantity="few">%d товара</item>
+        <item quantity="many">%d товаров</item>
+        <item quantity="other">%d товара</item>
+    </plurals>
 </resources>

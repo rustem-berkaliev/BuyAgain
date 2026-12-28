@@ -20,6 +20,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -66,7 +69,11 @@ class MainActivity : ComponentActivity() {
             SideEffect {
                 enableEdgeToEdge(
                     statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-                    navigationBarStyle = SystemBarStyle.auto(0xe6ffffff.toInt(), 0x801b1b1b.toInt()) { dark }
+                    navigationBarStyle = if (dark) {
+                        SystemBarStyle.auto(0xe6ffffff.toInt(), 0x801b1b1b.toInt()) { true }
+                    } else {
+                        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    }
                 )
             }
             CompositionLocalProvider(LocalDarkTheme provides dark) {
@@ -86,7 +93,9 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Panel { LISTS, MENU, NEW, EDIT, DELETE, IMPORT, LANGUAGE, THEME, ABOUT }
+internal val LightHeaderColor = Color(0xff793538)
+
+private enum class Panel { LISTS, MENU, NEW, EDIT, DELETE, IMPORT, LANGUAGE, THEME, ABOUT, GROUPS, TRANSFER }
 
 @Composable
 private fun Shopping(
@@ -108,6 +117,7 @@ private fun Shopping(
     var editId by remember { mutableStateOf<String?>(null) }
     var exportId by rememberSaveable { mutableStateOf<String?>(null) }
     val undo by model.undo.collectAsStateWithLifecycle()
+    val transferring by model.transferring.collectAsStateWithLifecycle()
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     val resolver = context.contentResolver
@@ -155,7 +165,19 @@ private fun Shopping(
         preferences.edit { putString("lastListId", id) }
         panel = null
     }
-    Column(Modifier.fillMaxSize().background(if (LocalDarkTheme.current) Color(0xff382b24) else Color(0xfff2e5d9))
+    val dark = LocalDarkTheme.current
+    val navigationBars = WindowInsets.navigationBars
+    Column(Modifier.fillMaxSize().background(if (dark) Color(0xff382b24) else Color(0xfff2e5d9))
+        .drawBehind {
+            if (!dark) {
+                val height = navigationBars.getBottom(this).toFloat().coerceAtMost(size.height)
+                drawRect(LightHeaderColor, Offset(0f, size.height - height), Size(size.width, height))
+                val right = navigationBars.getRight(this, layoutDirection).toFloat().coerceAtMost(size.width)
+                drawRect(LightHeaderColor, Offset(size.width - right, 0f), Size(right, size.height))
+                val left = navigationBars.getLeft(this, layoutDirection).toFloat().coerceAtMost(size.width)
+                drawRect(LightHeaderColor, size = Size(left, size.height))
+            }
+        }
         .navigationBarsPadding().imePadding()) {
         key(current.info.id) {
             Column(Modifier.weight(1f)) {
@@ -172,7 +194,7 @@ private fun Shopping(
             }
         }
     }
-    val activePanel = panel ?: return
+    val activePanel = panel ?: if (transferring) Panel.TRANSFER else return
     val info = current.info
     val panelTitle = when (activePanel) {
         Panel.LISTS -> str(R.string.lists)
@@ -180,7 +202,12 @@ private fun Shopping(
         else -> null
     }
     key(activePanel) {
-        Sheet({ panel = null }, title = panelTitle) {
+        Sheet(
+            close = { panel = null },
+            title = panelTitle,
+            scroll = activePanel != Panel.TRANSFER,
+            dismissible = !transferring
+        ) {
             when (activePanel) {
                 Panel.LISTS -> {
                     Row(
@@ -221,32 +248,47 @@ private fun Shopping(
                     }
                 }
                 Panel.MENU -> {
-                    MenuGroup(str(R.string.menu_items), showDivider = false)
-                    Choice(str(R.string.transfer_items), enabled = false) {}
-                    Choice(str(R.string.edit_groups), enabled = false) {}
-
-                    MenuGroup(str(R.string.menu_files))
-                    Choice(str(R.string.save_full_list)) {
+                    MenuGroup(str(R.string.menu_files), showDivider = false)
+                    MenuAction(str(R.string.save_full_list)) {
                         exportId = info.id
                         panel = null
                         save.launch(current.exportFileName())
                     }
-                    Choice(str(R.string.copy_buy_items)) {
+                    MenuAction(str(R.string.copy_buy_items)) {
                         val clipboard = context.getSystemService(ClipboardManager::class.java)
                         clipboard.setPrimaryClip(ClipData.newPlainText(info.name, model.latest(current).buyText(locale)))
                         if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, R.string.copied, Toast.LENGTH_SHORT).show()
                         panel = null
                     }
 
+                    MenuGroup(str(R.string.menu_items))
+                    MenuAction(str(R.string.transfer_items)) { panel = Panel.TRANSFER }
+                    MenuAction(str(R.string.edit_groups)) { panel = Panel.GROUPS }
+
                     MenuGroup(str(R.string.menu_delete))
-                    Choice(str(R.string.remove_list), labelColor = MaterialTheme.colorScheme.error) {
+                    MenuAction(str(R.string.remove_list), labelColor = MaterialTheme.colorScheme.error) {
                         panel = Panel.DELETE
                     }
 
                     MenuGroup(str(R.string.menu_app))
-                    Choice(str(R.string.language)) { panel = Panel.LANGUAGE }
-                    Choice(str(R.string.theme)) { panel = Panel.THEME }
-                    Choice(str(R.string.about)) { panel = Panel.ABOUT }
+                    MenuAction(str(R.string.language)) { panel = Panel.LANGUAGE }
+                    MenuAction(str(R.string.theme)) { panel = Panel.THEME }
+                    MenuAction(str(R.string.about)) { panel = Panel.ABOUT }
+                }
+                Panel.GROUPS -> GroupsPanel(model.latest(current)) { previous, name ->
+                    model.change(current) { it.changeGroup(previous, name) }
+                }
+                Panel.TRANSFER -> TransferPanel(
+                    current, lists.filter { it.info.id != info.id }, locale, transferring
+                ) { target, items, move, finished ->
+                    model.transfer(info.id, target, items, move, locale) { success ->
+                        if (success) {
+                            panel = null
+                            Toast.makeText(context, if (move) R.string.items_moved else R.string.copied, Toast.LENGTH_SHORT).show()
+                        } else {
+                            finished()
+                        }
+                    }
                 }
                 Panel.DELETE -> {
                     Heading(str(R.string.remove_list) + "?")
@@ -317,7 +359,7 @@ private fun Shopping(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ListForm(info: ShoppingList?, save: (String, ListIcon) -> Unit) {
+private fun ColumnScope.ListForm(info: ShoppingList?, save: (String, ListIcon) -> Unit) {
     var name by rememberSaveable { mutableStateOf(info?.name.orEmpty()) }
     var icon by rememberSaveable { mutableStateOf(info?.icon ?: ListIcon.GENERAL) }
     Heading(str(if (info != null) R.string.edit_list else R.string.newlist))
@@ -333,7 +375,11 @@ private fun ListForm(info: ShoppingList?, save: (String, ListIcon) -> Unit) {
             )
         }
     }
-    Button(enabled = name.isNotBlank(), onClick = { save(name.trim(), icon) }) { Text(str(R.string.save)) }
+    Button(
+        enabled = name.isNotBlank(),
+        onClick = { save(name.trim(), icon) },
+        modifier = if (info == null) Modifier else Modifier.align(Alignment.End)
+    ) { Text(str(R.string.save)) }
 }
 
 @Composable
@@ -366,22 +412,32 @@ private fun MenuGroup(label: String, showDivider: Boolean = true) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Sheet(close: () -> Unit, title: String? = null, content: @Composable ColumnScope.() -> Unit) {
+fun Sheet(
+    close: () -> Unit,
+    title: String? = null,
+    scroll: Boolean = true,
+    dismissible: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit
+) {
     val dark = LocalDarkTheme.current
     val sheetColor = if (dark) Color(0xff392d32) else BottomSheetDefaults.ContainerColor
     ModalBottomSheet(
-        onDismissRequest = close,
+        onDismissRequest = { if (dismissible) close() },
+        sheetGesturesEnabled = dismissible,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = sheetColor,
         contentColor = if (dark) MaterialTheme.colorScheme.onSurface else contentColorFor(sheetColor),
         properties = ModalBottomSheetProperties(
+            shouldDismissOnBackPress = dismissible,
+            shouldDismissOnClickOutside = dismissible,
             isAppearanceLightStatusBars = false,
             isAppearanceLightNavigationBars = !dark
         )
     ) {
         val pane = if (title == null) Modifier else Modifier.semantics { paneTitle = title }
+        val scrollModifier = if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier
         Column(
-            pane.fillMaxWidth().verticalScroll(rememberScrollState()).padding(
+            pane.fillMaxWidth().then(scrollModifier).padding(
                 start = 20.dp, end = 20.dp, top = if (title == null) 20.dp else 0.dp, bottom = 20.dp
             ),
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -394,6 +450,11 @@ fun Sheet(close: () -> Unit, title: String? = null, content: @Composable ColumnS
 fun Heading(text: String) = Text(text, style = MaterialTheme.typography.titleLarge)
 
 @Composable
+private fun MenuAction(label: String, labelColor: Color = LocalContentColor.current, click: () -> Unit) {
+    Choice(label, labelColor = labelColor, startPadding = 30.dp, click = click)
+}
+
+@Composable
 fun Choice(
     label: String,
     selected: Boolean = false,
@@ -401,11 +462,13 @@ fun Choice(
     supporting: String? = null,
     enabled: Boolean = true,
     labelColor: Color = LocalContentColor.current,
+    startPadding: androidx.compose.ui.unit.Dp = 14.dp,
     click: () -> Unit
 ) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
         .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-        .clickable(enabled = enabled, onClick = click).padding(horizontal = 14.dp, vertical = 10.dp),
+        .clickable(enabled = enabled, onClick = click)
+        .padding(start = startPadding, end = 14.dp, top = 10.dp, bottom = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) ListGlyph(icon)

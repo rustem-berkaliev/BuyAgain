@@ -40,6 +40,18 @@ fun String.key() = trim().lowercase(Locale.ROOT).replace('ё','е')
 fun Item.matches(query: String) = listOf(name, group, note).any { query.key() in it.key() }
 fun Basket.exact(query: String) = items.filter { it.name.key() == query.key() }
 
+fun Basket.groupCounts(): Map<String, Int> =
+    items.groupingBy { it.group }.eachCount().filterKeys { it.isNotBlank() }
+
+fun Basket.groupNameTaken(previous: String, name: String): Boolean =
+    items.any { it.group != previous && it.group.key() == name.key() }
+
+fun Basket.changeGroup(previous: String, name: String): Basket {
+    val trimmed = name.trim()
+    require(trimmed.isEmpty() || !groupNameTaken(previous, trimmed))
+    return copy(items = items.map { if (it.group == previous) it.copy(group = trimmed) else it })
+}
+
 fun Basket.section(done: Boolean, order: Order = if (done) info.checked else info.buy,
     locale: Locale = Locale.getDefault()
 ): List<Item> {
@@ -79,4 +91,19 @@ fun Basket.toggle(item: Item, locale: Locale = Locale.getDefault()) = if (item.d
 private val lineBreaks = Regex("[\\r\\n]+")
 
 fun Basket.buyText(locale: Locale = Locale.getDefault()) =
-    section(false, locale = locale).joinToString("\n") { it.name.replace(lineBreaks, " ") }
+    section(false, locale = locale).joinToString("\n") { item ->
+        val name = item.name.replace(lineBreaks, " ")
+        val note = item.note.trim().replace(lineBreaks, " ")
+        if (note.isEmpty()) name else "$name ($note)"
+    }
+
+fun Basket.receive(itemsToAdd: List<Item>, locale: Locale): Basket {
+    val transferred = itemsToAdd.map { it.copy(listId = info.id, position = null) }
+    val active = transferred.filterNot { it.done }
+    if (active.isEmpty() || (info.buy != Order.MANUAL && items.none { it.position != null })) {
+        return copy(items = items + transferred)
+    }
+    val existing = section(false, Order.MANUAL, locale)
+    val updated = manual(existing + active)
+    return copy(items = updated.items + transferred.filter { it.done })
+}

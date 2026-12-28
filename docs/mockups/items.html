@@ -52,7 +52,9 @@ body{margin:0;background:light-dark(#f4f0ed,#161413);display:grid;min-height:100
 #prisma .danger{color:light-dark(#ba272b,#ff9994)}
 #prisma .toast{margin:6px 14px;padding:0 14px;background:var(--ink);color:var(--bg);border-radius:14px;font-size:14px;justify-content:space-between}
 #prisma .section{font-size:15px;font-weight:600;position:sticky;top:0;background:var(--bg);color:var(--accent);padding:12px 0 7px;gap:8px} #prisma textarea{width:100%;height:160px;background:var(--soft);border:none;border-radius:12px;font:16px/1.5 Arial;color:inherit;padding:12px;resize:none} #prisma small{font-size:13px;color:var(--sub)}
-#prisma .rows,#prisma>.navline{background:light-dark(#f2e5d9,#382b24)}
+#prisma .rows{background:light-dark(#f2e5d9,#382b24)}
+#prisma>.navline{flex:none;background:light-dark(var(--wine),#382b24);color:light-dark(white,var(--sub))}
+#prisma>.navline::before{content:"";width:108px;height:4px;background:currentColor;border-radius:4px}
 #prisma .rows section{--surface:light-dark(#e6f2e8,#1d342b);--tone:light-dark(#226044,#99dcbf);--text:light-dark(#203b2e,#e3f5e9);--rule:light-dark(#cddfd2,#365348);background:var(--surface);margin:0 -18px;padding:0 18px 10px}
 #prisma .rows section.checked{--surface:light-dark(#f2e5d9,#382b24);--tone:light-dark(#784929,#f1c49e);--text:light-dark(#523b2f,#f4e3d6);--rule:light-dark(#e2cfc0,#584437)}
 #prisma .rows .section{background:var(--surface);color:var(--tone)}
@@ -98,6 +100,15 @@ body{margin:0;background:light-dark(#f4f0ed,#161413);display:grid;min-height:100
 #prisma .sheet:focus{outline:none}
 #prisma .menu-group{color:var(--accent);font-size:14px;font-weight:600;line-height:20px;margin:9px 0 0;padding:13px 12px 2px;border-top:1px solid light-dark(#e8d9d6,#58484e)}
 #prisma .menu-group:first-child{border-top:0;margin-top:0;padding-top:2px}
+#prisma .menu-group~button{padding-left:28px}
+#prisma .sheet .save-list{width:auto;margin-left:auto}
+#prisma .shopping-scroll{position:relative;display:flex;flex-direction:column;min-height:0}
+#prisma .rows{scrollbar-width:none}
+#prisma .scroll-thumb{position:absolute;right:2px;top:0;width:4px;border-radius:4px;background:var(--accent);opacity:.8;pointer-events:none}
+#prisma .transfer-options{overflow:auto;max-height:42dvh}
+#prisma .transfer-options label{display:flex;align-items:center;gap:12px;min-height:48px;padding:4px 12px}
+#prisma .transfer-options input{flex:none;width:20px;height:20px;accent-color:var(--accent)}
+#prisma .transfer-options span{min-width:0;overflow-wrap:anywhere}
 #prisma .list-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:3px 0 13px;border-bottom:1px solid light-dark(#e8d9d6,#58484e);margin-bottom:9px}
 #prisma .list-actions button{height:100%;justify-content:center;text-align:center;padding:8px 4px;gap:4px;border:1px solid light-dark(#a16f70,#bd9199);border-radius:999px;color:var(--accent);font-size:.875rem;font-weight:500}
 #prisma .list-actions button .wide{flex:0 1 auto}
@@ -110,12 +121,24 @@ body{margin:0;background:light-dark(#f4f0ed,#161413);display:grid;min-height:100
 <div class="flex bar"><button class="wide title"><span></span><i class="chevron" aria-hidden="true"></i></button><span class="total"></span><button class="ico more" aria-label="Действия списка">⋮</button></div>
 <form autocomplete="off" class="flex entry"><input autocapitalize="sentences" placeholder="Найти или добавить" aria-label="Найти или добавить" maxlength="80"><button hidden class="ico add" aria-label="Подтвердить ввод"></button><button hidden class="ico clear" type="button" aria-label="Очистить поле"></button></form>
 </div>
-<div class="wide rows"></div>
+<div class="wide shopping-scroll"><div class="wide rows"></div><div class="scroll-thumb" aria-hidden="true" hidden></div></div>
 <div class="flex toast" hidden><span role="status"></span><time></time><button>Вернуть</button></div>
+<div class="flex navline" aria-hidden="true"></div>
 <div class="veil" hidden><div class="sheet" role="dialog" aria-modal="true"></div></div>
 <script>
 (()=>{
 const root=document.getElementById('prisma'),q=s=>root.querySelector(s),entry=q('.entry input'),rows=q('.rows'),veil=q('.veil'),sheet=q('.sheet'),toast=q('.toast')
+const thumb=q('.scroll-thumb')
+function updateThumb(){
+ const range=rows.scrollHeight-rows.clientHeight
+ thumb.hidden=range<=0
+ if(thumb.hidden)return
+ const height=Math.min(rows.clientHeight,Math.max(24,rows.clientHeight**2/rows.scrollHeight))
+ thumb.style.height=height+'px'
+ thumb.style.transform=`translateY(${rows.scrollTop/range*(rows.clientHeight-height)}px)`
+}
+rows.addEventListener('scroll',updateThumb)
+new ResizeObserver(updateThumb).observe(rows)
 
 let en=false, seq=0, timer, trigger
 let language='system', theme='system'
@@ -483,6 +506,7 @@ function render(){
    })
  }
  rows.scrollTop=scroll
+ updateThumb()
 }
 entry.oninput=()=>{toast.hidden=true;render();rows.scrollTop=0}
 q('.clear').onclick=()=>{entry.value='';entry.oninput();entry.focus()}
@@ -494,7 +518,7 @@ function optionPanel(title,options,value,apply){
  }
 }
 const languageLabel=()=>tr('Язык интерфейса','Interface language')
-const themeLabel=()=>tr('Тема','Theme')
+const themeLabel=()=>tr('Тема приложения','App theme')
 const orderNames={az:'ASC',za:'DESC',manual:'MANUAL',group:'GROUP'}
 const orderIds=Object.fromEntries(Object.entries(orderNames).map(([id,name])=>[name,id]))
 function saveFile(){
@@ -574,12 +598,122 @@ function listForm(x){
      lists.push(created)
      select(created)
    }
- },'sel')
+ },x?'sel save-list':'sel')
  save.disabled=!name.value.trim()
  name.oninput=()=>{save.disabled=!name.value.trim()}
 }
 function group(label){
  el(sheet,'h2','menu-group',label)
+}
+function editGroups(){
+ const title=tr('Редактировать группы','Edit groups')
+ const products=[...l.a,...l.b]
+ open(title)
+ const names=[...new Set(products.map(item=>item.group).filter(name=>name.trim()))].sort(compare)
+ if(!names.length)el(sheet,'p','setting',tr('Групп пока нет','No groups yet'))
+ for(const name of names){
+   const members=products.filter(item=>item.group===name)
+   btn(sheet,null,name,()=>{
+     open(title)
+     const field=el(el(sheet,'label','setting',tr('Группа','Group')),'input')
+     field.value=name
+     const error=el(sheet,'p','danger')
+     error.setAttribute('role','alert')
+     const save=btn(sheet,null,tr('Сохранить','Save'),()=>{
+       const value=field.value.trim()
+       if(!value)return
+       if(names.some(other=>other!==name && key(other)===key(value))){
+         error.textContent=tr('Группа с таким названием уже есть. Введите другое название.',
+           'This group name is already in use. Enter a different name.')
+         return
+       }
+       members.forEach(item=>{item.group=value})
+       render()
+       editGroups()
+     },'sel')
+     field.oninput=()=>{save.disabled=!field.value.trim();error.textContent=''}
+     btn(sheet,null,tr('Удалить группу','Delete group'),()=>{
+       open(title)
+       el(sheet,'p','setting',tr(`Удалить группу «${name}»? Товары останутся без группы.`,
+         `Delete “${name}”? Items will become ungrouped.`))
+       el(sheet,'p','setting',tr('Товаров в группе: ','Items in group: ')+members.length)
+       btn(sheet,null,tr('Удалить','Delete'),()=>{
+         members.forEach(item=>{item.group=''})
+         render()
+         editGroups()
+       },'danger')
+       btn(sheet,null,tr('Отмена','Cancel'),editGroups)
+     },'danger')
+     btn(sheet,null,tr('Назад','Back'),editGroups)
+   })
+ }
+}
+function transferItems(){
+ const title=tr('Переместить или скопировать товары','Move or copy items')
+ const source=l
+ const targets=lists.filter(x=>x!==source)
+ const selected=new Set()
+ function showItems(){
+   open(title)
+   if(!targets.length){
+     el(sheet,'p','setting',tr('Создайте ещё один список, чтобы скопировать или переместить товары.',
+       'Create another list to copy or move items.'))
+     return
+   }
+   const options=el(sheet,'div','transfer-options')
+   const count=el(sheet,'p','setting')
+   count.setAttribute('aria-live','polite')
+   const next=btn(sheet,null,tr('Далее','Next'),showTargets,'sel')
+   const update=()=>{
+     count.textContent=tr('Выбрано: ','Selected: ')+selected.size
+     next.disabled=selected.size===0
+   }
+   for(const [items,label] of [[source.a,tr('Купить','To buy')],[source.b,tr('Отмечено','Checked')]]){
+     el(options,'h2','menu-group',label)
+     if(!items.length)el(options,'p','setting',tr('Пока пусто','No items yet'))
+     for(const item of items){
+       const row=el(options,'label'),check=el(row,'input')
+       check.type='checkbox'
+       check.checked=selected.has(item.id)
+       const text=el(row,'span','',item.name)
+       const details=[item.group,item.note].filter(Boolean).join(' · ')
+       if(details)el(text,'small','note',details)
+       check.onchange=()=>{
+         if(check.checked)selected.add(item.id)
+         else selected.delete(item.id)
+         update()
+       }
+     }
+   }
+   update()
+ }
+ function showTargets(){
+   open(title)
+   const target=choose(tr('Выберите целевой список','Choose a destination list'),
+     [['',''],...targets.map((x,i)=>[String(i),x.name])],'')
+   function apply(move){
+     if(target.value==='')return
+     const destination=targets[Number(target.value)]
+     for(const [from,to] of [[source.a,destination.a],[source.b,destination.b]]){
+       for(const item of from.filter(item=>selected.has(item.id))){
+         const entry=move?item:product(item.name,item.group,item.note)
+         to.push(entry)
+         if(to===destination.a && destination.manual)destination.manual.push(entry.id)
+         if(move)removeItem(item)
+       }
+     }
+     arrange(destination.a,destination.modes[0])
+     arrange(destination.b,destination.modes[1])
+     render()
+     close()
+   }
+   const copy=btn(sheet,null,tr('Скопировать','Copy'),()=>apply(false))
+   const move=btn(sheet,null,tr('Переместить','Move'),()=>apply(true),'sel')
+   copy.disabled=move.disabled=true
+   target.onchange=()=>{copy.disabled=move.disabled=target.value===''}
+   btn(sheet,null,tr('Назад','Back'),showItems)
+ }
+ showItems()
 }
 function confirmDelete(){
  open(tr('Удалить список?','Delete list?'))
@@ -593,13 +727,14 @@ function confirmDelete(){
 }
 q('.more').onclick=()=>{
  open(tr('Действия списка','List actions'),{showTitle:false})
- group(tr('Товары и группы','Items and groups'))
- btn(sheet,null,tr('Переместить или скопировать товары','Move or copy items')).disabled=true
- btn(sheet,null,tr('Редактировать группы','Edit groups')).disabled=true
  group(tr('Файлы и обмен','Files and sharing'))
  btn(sheet,null,tr('Сохранить полный список','Save full list'),saveFile)
  btn(sheet,null,tr('Скопировать товары из «Купить»','Copy items from “To buy”'),async()=>{
-   const value=l.a.map(x=>x.name.replace(/[\r\n]+/g,' ')).join('\n')
+   const value=l.a.map(x=>{
+     const name=x.name.replace(/[\r\n]+/g,' ')
+     const note=x.note.trim().replace(/[\r\n]+/g,' ')
+     return note?`${name} (${note})`:name
+   }).join('\n')
    try{await navigator.clipboard.writeText(value);close()}
    catch{
      open(tr('Скопировать товары из «Купить»','Copy items from “To buy”'))
@@ -609,11 +744,14 @@ q('.more').onclick=()=>{
      field.select()
    }
  })
+ group(tr('Товары и группы','Items and groups'))
+ btn(sheet,null,tr('Переместить или скопировать товары','Move or copy items'),transferItems)
+ btn(sheet,null,tr('Редактировать группы','Edit groups'),editGroups)
  group(tr('Удаление списка','Delete list'))
  btn(sheet,null,tr('Удалить список','Delete list'),confirmDelete,'danger')
  group(tr('Приложение','Application'))
  btn(sheet,null,languageLabel(),()=>optionPanel(languageLabel(),[
-   ['system',tr('Как на устройстве','Device language')],['ru','Русский'],['en','English']
+   ['system',tr('Как на устройстве','Device language')],['ru',tr('Русский','Russian')],['en',tr('Английский','English')]
  ],language,value=>{
    language=value
    en=value==='en' || value==='system' && !navigator.language.startsWith('ru')

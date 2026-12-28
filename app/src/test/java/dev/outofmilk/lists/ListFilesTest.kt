@@ -52,10 +52,10 @@ class ListFilesTest {
     @Test fun clipboardUsesCurrentBuyOrderAndOneLinePerItem() {
         val info = ShoppingList(name = "Prisma", buy = Order.MANUAL)
         val basket = Basket(info, listOf(
-            Item(listId = info.id, name = "Чай", position = 1),
+            Item(listId = info.id, name = "Чай", note = "Зелёный\n50 г", position = 1),
             Item(listId = info.id, name = "Вода\n0,5 л", position = 0),
             Item(listId = info.id, name = "Хлеб", done = true)
         ))
-        assertEquals("Вода 0,5 л\nЧай", basket.buyText())
+        assertEquals("Вода 0,5 л\nЧай (Зелёный 50 г)", basket.buyText())
     }
 }

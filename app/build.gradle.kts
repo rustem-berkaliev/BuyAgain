@@ -68,6 +68,7 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "$versionSeries.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true }
     bundle { language { enableSplit = false } }
@@ -105,4 +106,6 @@ dependencies {
         exclude(group = "com.google.errorprone", module = "error_prone_annotations")
     }
     testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    androidTestImplementation("androidx.test:runner:1.7.0")
 }
