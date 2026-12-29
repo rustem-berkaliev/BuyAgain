@@ -1,0 +1,170 @@
+<div id="scroll-thumb-comparison" data-theme="dark" data-held="true" lang="ru">
+  <style>
+    #scroll-thumb-comparison .comparison-controls {
+      display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 8px 0 12px;
+    }
+    #scroll-thumb-comparison .comparison-stage {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 238px), 1fr));
+      gap: 16px; padding: 16px; border-radius: 12px;
+    }
+    #scroll-thumb-comparison figure { margin: 0; min-width: 0; }
+    #scroll-thumb-comparison figcaption {
+      display: flex; align-items: baseline; justify-content: space-between;
+      flex-wrap: wrap; gap: 3px 8px; margin-bottom: 8px;
+    }
+    #scroll-thumb-comparison figcaption strong { font-weight: 600; }
+    #scroll-thumb-comparison .screen {
+      --header: light-dark(#793538,#55292e);
+      --ink: light-dark(#292323,#fff9f6);
+      --search: light-dark(#fff9f6,#4b3a40);
+      --search-ink: light-dark(#645458,#d3c2c8);
+      --buy: light-dark(#e6f2e8,#1d342b);
+      --buy-ink: light-dark(#226044,#99dcbf);
+      --checked: light-dark(#f2e5d9,#382b24);
+      --checked-ink: light-dark(#784929,#f1c49e);
+      color-scheme: dark; font: 15px/1.35 Roboto, Arial, sans-serif;
+      border-radius: 14px; overflow: hidden; color: var(--ink); background: var(--checked);
+    }
+    #scroll-thumb-comparison[data-theme="light"] .screen { color-scheme: light; }
+    #scroll-thumb-comparison .app-header {
+      background: var(--header); color: #fff9f6; padding: 12px 12px 11px;
+    }
+    #scroll-thumb-comparison .list-name {
+      font-size: 19px; font-weight: 600; display: flex; justify-content: space-between;
+      align-items: center; gap: 6px; margin-bottom: 10px;
+    }
+    #scroll-thumb-comparison .total {
+      font-size: 11px; background: rgb(255 249 246 / 13%); border-radius: 30px;
+      padding: 4px 8px; white-space: nowrap;
+    }
+    #scroll-thumb-comparison .search {
+      background: var(--search); color: var(--search-ink); padding: 9px 10px;
+      font-size: 13px; border-radius: 9px;
+    }
+    #scroll-thumb-comparison .items { position: relative; }
+    #scroll-thumb-comparison .buy { background: var(--buy); --tone: var(--buy-ink); }
+    #scroll-thumb-comparison .checked { background: var(--checked); --tone: var(--checked-ink); }
+    #scroll-thumb-comparison .section-label {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 6px;
+      min-height: 37px; box-sizing: border-box; padding: 6px 12px;
+      color: var(--tone); font-size: 13px;
+    }
+    #scroll-thumb-comparison .section-label b {
+      display: inline-block; padding: 1px 5px; border-radius: 14px; color: var(--checked);
+      background: var(--tone); margin-left: 4px; font-size: 11px;
+    }
+    #scroll-thumb-comparison ul { list-style: none; margin: 0; padding: 0 12px; }
+    #scroll-thumb-comparison li {
+      display: flex; align-items: center; gap: 9px; min-height: 35px;
+      border-bottom: 1px solid color-mix(in srgb, var(--tone) 15%, transparent);
+    }
+    #scroll-thumb-comparison li:last-child { border-bottom-color: transparent; }
+    #scroll-thumb-comparison li i {
+      display: grid; place-items: center; flex: none; width: 14px; height: 14px;
+      border: 1.5px solid var(--tone); border-radius: 2px; font: bold 12px/1 Arial, sans-serif;
+    }
+    #scroll-thumb-comparison .checked li i { background: var(--tone); color: var(--checked); }
+    #scroll-thumb-comparison .grip {
+      margin-left: auto; margin-right: 7px; color: var(--tone); font-weight: 600;
+    }
+    #scroll-thumb-comparison .thumb {
+      position: absolute; z-index: 1; pointer-events: none; top: 0; right: 2px;
+      width: 4px; height: 146px; border-radius: 10px; background: var(--thumb-ink);
+      opacity: var(--idle-alpha); transition: width 120ms, opacity 120ms;
+    }
+    #scroll-thumb-comparison[data-held="true"] .thumb {
+      width: var(--held-width); opacity: var(--held-alpha);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #scroll-thumb-comparison .thumb { transition: none; }
+    }
+  </style>
+  <div class="comparison-controls">
+    <label class="form-check form-switch">
+      <input class="form-check-input" data-control="held" type="checkbox" checked>
+      <span class="form-check-label">Бегунок удерживают</span>
+    </label>
+    <label class="form-check form-switch">
+      <input class="form-check-input" data-control="dark" type="checkbox" checked>
+      <span class="form-check-label">Тёмная тема</span>
+    </label>
+  </div>
+  <div class="comparison-stage viz-dotted-background"></div>
+  <template>
+    <figure>
+      <figcaption><strong></strong><span class="text-small tabular-nums"></span></figcaption>
+      <div class="screen">
+        <header class="app-header">
+          <div class="list-name">Продукты <span class="total">Всего 67</span></div>
+          <div class="search">Найти или добавить</div>
+        </header>
+        <div class="items">
+          <section class="buy">
+            <div class="section-label"><span>Купить <b>4</b></span><span>↕ Вручную</span></div>
+            <ul>
+              <li><i aria-hidden="true"></i>Киви<span class="grip" aria-hidden="true">═</span></li>
+              <li><i aria-hidden="true"></i>Шиповник<span class="grip" aria-hidden="true">═</span></li>
+              <li><i aria-hidden="true"></i>Шоколад<span class="grip" aria-hidden="true">═</span></li>
+              <li><i aria-hidden="true"></i>Зелень<span class="grip" aria-hidden="true">═</span></li>
+            </ul>
+          </section>
+          <section class="checked">
+            <div class="section-label"><span>Отмечено <b>63</b></span><span>↕ А–Я</span></div>
+            <ul>
+              <li><i aria-hidden="true">✓</i>Ананасы</li>
+              <li><i aria-hidden="true">✓</i>Бананы</li>
+            </ul>
+          </section>
+          <span class="thumb" aria-hidden="true"></span>
+        </div>
+      </div>
+    </figure>
+  </template>
+  <script>
+    (() => {
+      const root = document.getElementById('scroll-thumb-comparison');
+      const stage = root.querySelector('.comparison-stage');
+      const template = root.querySelector('template');
+      const hold = root.querySelector('[data-control="held"]');
+      const dark = root.querySelector('[data-control="dark"]');
+      const options = [
+        { name: 'Сейчас', width: 8, alpha: 100, idle: 72, light: '#793538', dark: '#c78091' },
+        { name: 'Винный', width: 10, alpha: 88, idle: 64, light: '#793538', dark: '#ad656f' },
+        { name: 'Глубокий винный', width: 11, alpha: 85, idle: 60, light: '#74303b', dark: '#99505a' }
+      ];
+      const figures = options.map(option => {
+        const fragment = template.content.cloneNode(true);
+        const figure = fragment.querySelector('figure');
+        figure.setAttribute('aria-label', option.name);
+        figure.querySelector('strong').textContent = option.name;
+        stage.append(fragment);
+        return figure;
+      });
+      function render() {
+        root.dataset.held = String(hold.checked);
+        root.dataset.theme = dark.checked ? 'dark' : 'light';
+        options.forEach((option, index) => {
+          const figure = figures[index];
+          figure.style.setProperty('--thumb-ink', dark.checked ? option.dark : option.light);
+          figure.style.setProperty('--held-width', option.width + 'px');
+          figure.style.setProperty('--held-alpha', option.alpha / 100);
+          figure.style.setProperty('--idle-alpha', option.idle / 100);
+          figure.querySelector('.text-small').textContent = hold.checked
+            ? option.width + ' dp · ' + option.alpha + '%'
+            : '4 dp · ' + option.idle + '%';
+        });
+      }
+      hold.addEventListener('change', render);
+      dark.addEventListener('change', render);
+      render();
+      if (globalThis.Tweak) {
+        options.slice(1).forEach((option, index) => {
+          const tweak = new Tweak({ container: figures[index + 1], onChange: render });
+          tweak.addSlider(option, 'width', { label: 'Ширина при удержании', min: 8, max: 14, unit: 'dp' });
+          tweak.addSlider(option, 'alpha', { label: 'Непрозрачность при удержании', min: 60, max: 100, unit: '%' });
+          tweak.addColorPicker(option, 'dark', { label: 'Винный оттенок в тёмной теме' });
+        });
+      }
+    })();
+  </script>
+</div>

@@ -1,0 +1,128 @@
+<div id="scroll-thumb-auto-hide" data-theme="dark" lang="ru">
+  <style>
+    #scroll-thumb-auto-hide .comparison-stage {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 238px), 1fr));
+      gap: 16px; padding: 16px; border-radius: 12px;
+    }
+    #scroll-thumb-auto-hide figure { margin: 0; min-width: 0; }
+    #scroll-thumb-auto-hide figcaption {
+      display: flex; align-items: baseline; justify-content: space-between;
+      flex-wrap: wrap; gap: 3px 8px; margin-bottom: 8px;
+    }
+    #scroll-thumb-auto-hide figcaption strong { font-weight: 600; }
+    #scroll-thumb-auto-hide .screen {
+      --header: light-dark(#793538,#55292e);
+      --ink: light-dark(#292323,#fff9f6);
+      --search: light-dark(#fff9f6,#4b3a40);
+      --search-ink: light-dark(#645458,#d3c2c8);
+      --buy: light-dark(#e6f2e8,#1d342b);
+      --buy-ink: light-dark(#226044,#99dcbf);
+      --checked: light-dark(#f2e5d9,#382b24);
+      --checked-ink: light-dark(#784929,#f1c49e);
+      color-scheme: dark; font: 15px/1.35 Roboto, Arial, sans-serif;
+      border-radius: 14px; overflow: hidden; color: var(--ink); background: var(--checked);
+    }
+    #scroll-thumb-auto-hide[data-theme="light"] .screen { color-scheme: light; }
+    #scroll-thumb-auto-hide .app-header {
+      background: var(--header); color: #fff9f6; padding: 12px 12px 11px;
+    }
+    #scroll-thumb-auto-hide .list-name {
+      font-size: 19px; font-weight: 600; display: flex; justify-content: space-between;
+      align-items: center; gap: 6px; margin-bottom: 10px;
+    }
+    #scroll-thumb-auto-hide .total {
+      font-size: 11px; background: rgb(255 249 246 / 13%); border-radius: 30px;
+      padding: 4px 8px; white-space: nowrap;
+    }
+    #scroll-thumb-auto-hide .search {
+      background: var(--search); color: var(--search-ink); padding: 9px 10px;
+      font-size: 13px; border-radius: 9px;
+    }
+    #scroll-thumb-auto-hide .items { position: relative; }
+    #scroll-thumb-auto-hide .buy { background: var(--buy); --tone: var(--buy-ink); }
+    #scroll-thumb-auto-hide .checked { background: var(--checked); --tone: var(--checked-ink); }
+    #scroll-thumb-auto-hide .section-label {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 6px;
+      min-height: 37px; box-sizing: border-box; padding: 6px 12px;
+      color: var(--tone); font-size: 13px;
+    }
+    #scroll-thumb-auto-hide .section-label b {
+      display: inline-block; padding: 1px 5px; border-radius: 14px; color: var(--checked);
+      background: var(--tone); margin-left: 4px; font-size: 11px;
+    }
+    #scroll-thumb-auto-hide ul { list-style: none; margin: 0; padding: 0 12px; }
+    #scroll-thumb-auto-hide li {
+      display: flex; align-items: center; gap: 9px; min-height: 35px;
+      border-bottom: 1px solid color-mix(in srgb, var(--tone) 15%, transparent);
+    }
+    #scroll-thumb-auto-hide li:last-child { border-bottom-color: transparent; }
+    #scroll-thumb-auto-hide li i {
+      display: grid; place-items: center; flex: none; width: 14px; height: 14px;
+      border: 1.5px solid var(--tone); border-radius: 2px; font: bold 12px/1 Arial, sans-serif;
+    }
+    #scroll-thumb-auto-hide .checked li i { background: var(--tone); color: var(--checked); }
+    #scroll-thumb-auto-hide .grip {
+      margin-left: auto; margin-right: 7px; color: var(--tone); font-weight: 600;
+    }
+    #scroll-thumb-auto-hide .thumb {
+      position: absolute; z-index: 1; top: 43px; right: 8px;
+      width: 4px; height: 123px; border-radius: 10px;
+      background: light-dark(#716761, #ada29b); opacity: .64;
+    }
+    #scroll-thumb-auto-hide .thumb[hidden] { display: none; }
+    #scroll-thumb-auto-hide [data-state="held"] .thumb { opacity: .85; }
+  </style>
+  <div class="comparison-stage viz-dotted-background"></div>
+  <template>
+    <figure>
+      <figcaption><strong></strong><span class="text-small tabular-nums"></span></figcaption>
+      <div class="screen">
+        <header class="app-header">
+          <div class="list-name">Продукты <span class="total">Всего 67</span></div>
+          <div class="search">Найти или добавить</div>
+        </header>
+        <div class="items">
+          <section class="buy">
+            <div class="section-label"><span>Купить <b>4</b></span><span>↕ Вручную</span></div>
+            <ul>
+              <li><i aria-hidden="true"></i>Киви<span class="grip" aria-hidden="true">═</span></li>
+              <li><i aria-hidden="true"></i>Шиповник<span class="grip" aria-hidden="true">═</span></li>
+              <li><i aria-hidden="true"></i>Шоколад<span class="grip" aria-hidden="true">═</span></li>
+              <li><i aria-hidden="true"></i>Зелень<span class="grip" aria-hidden="true">═</span></li>
+            </ul>
+          </section>
+          <section class="checked">
+            <div class="section-label"><span>Отмечено <b>63</b></span><span>↕ А–Я</span></div>
+            <ul>
+              <li><i aria-hidden="true">✓</i>Ананасы</li>
+              <li><i aria-hidden="true">✓</i>Бананы</li>
+            </ul>
+          </section>
+          <span class="thumb" aria-hidden="true"></span>
+        </div>
+      </div>
+    </figure>
+  </template>
+  <script>
+    (() => {
+      const root = document.getElementById('scroll-thumb-auto-hide');
+      const stage = root.querySelector('.comparison-stage');
+      const template = root.querySelector('template');
+      const states = [
+        { key: 'idle', label: 'Список стоит', detail: 'Бегунок скрыт' },
+        { key: 'scrolling', label: 'Прокрутка', detail: '4 dp' },
+        { key: 'held', label: 'Бегунок зажат', detail: '4 dp' }
+      ];
+      for (const state of states) {
+        const fragment = template.content.cloneNode(true);
+        const figure = fragment.querySelector('figure');
+        figure.dataset.state = state.key;
+        figure.querySelector('strong').textContent = state.label;
+        figure.querySelector('.text-small').textContent = state.detail;
+        const thumb = figure.querySelector('.thumb');
+        if (state.key === 'idle') thumb.remove();
+        stage.append(fragment);
+      }
+    })();
+  </script>
+</div>

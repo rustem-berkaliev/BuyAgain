@@ -1,6 +1,5 @@
 package dev.outofmilk.lists
 
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -19,12 +18,16 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.roundToInt
 
 private val ThumbHitWidth = 14.dp
+private val ThumbWidth = 4.dp
+private val ThumbInset = 8.dp
+private const val ThumbHideDelayMillis = 1_000L
 
 @Composable
 internal fun ListWithScrollbar(
@@ -73,10 +76,20 @@ private fun LazyListState.thumb(trackHeight: Float, minHeight: Float): ScrollThu
 private fun ListScrollbar(state: LazyListState, enabled: Boolean, modifier: Modifier) {
     var heldThumb by remember(state) { mutableStateOf<ScrollThumb?>(null) }
     var draggedProgress by remember(state) { mutableFloatStateOf(0f) }
+    var thumbVisible by remember(state) { mutableStateOf(false) }
     val dark = LocalDarkTheme.current
-    val color = if (dark) Color(0xffc78091) else LightHeaderColor
-    val thumbWidth by animateDpAsState(if (heldThumb == null) 4.dp else 8.dp, label = "Thumb width")
-    val thumbAlpha by animateFloatAsState(if (heldThumb == null) 0.72f else 1f, label = "Thumb opacity")
+    val color = if (dark) Color(0xffada29b) else Color(0xff716761)
+    val thumbAlpha by animateFloatAsState(if (heldThumb == null) 0.64f else 0.85f, label = "Thumb opacity")
+    LaunchedEffect(state) {
+        snapshotFlow { state.isScrollInProgress || heldThumb != null }.collectLatest { scrolling ->
+            if (scrolling) {
+                thumbVisible = true
+            } else if (thumbVisible) {
+                delay(ThumbHideDelayMillis)
+                thumbVisible = false
+            }
+        }
+    }
     val targets = remember(state, enabled) { Channel<Pair<Float, Float>>(Channel.CONFLATED) }
     LaunchedEffect(state, enabled) {
         if (!enabled) return@LaunchedEffect
@@ -101,7 +114,7 @@ private fun ListScrollbar(state: LazyListState, enabled: Boolean, modifier: Modi
     Layout(
         modifier = modifier.testTag("list-scrollbar"),
         content = {
-            Box(
+            if (thumbVisible && (state.canScrollBackward || state.canScrollForward || heldThumb != null)) Box(
                 Modifier.testTag("list-scrollbar-thumb")
                     .pointerInput(state, enabled) {
                         if (!enabled) return@pointerInput
@@ -137,9 +150,8 @@ private fun ListScrollbar(state: LazyListState, enabled: Boolean, modifier: Modi
                         }
                     }
                     .drawBehind {
-                        val width = thumbWidth.toPx()
-                        val inset = 2.dp.toPx()
-                        val left = if (layoutDirection == LayoutDirection.Ltr) size.width - inset - width else inset
+                        val width = ThumbWidth.toPx()
+                        val left = (size.width - width) / 2f
                         val shift = heldThumb?.let {
                             val travel = state.layoutInfo.viewportSize.height - it.height
                             travel * (draggedProgress - it.progress)
@@ -155,7 +167,8 @@ private fun ListScrollbar(state: LazyListState, enabled: Boolean, modifier: Modi
         val width = constraints.maxWidth
         val height = constraints.maxHeight
         // Keep the touch target where the gesture began so pointer coordinates stay stable.
-        val thumb = heldThumb ?: state.thumb(height.toFloat(), 28.dp.toPx())
+        val thumb = if (measurables.isEmpty()) null else
+            heldThumb ?: state.thumb(height.toFloat(), 28.dp.toPx())
         if (thumb == null) {
             layout(width, height) {}
         } else {
@@ -163,7 +176,9 @@ private fun ListScrollbar(state: LazyListState, enabled: Boolean, modifier: Modi
             val hitHeight = thumb.height.roundToInt().coerceAtMost(height)
             val handle = measurables.single().measure(Constraints.fixed(hitWidth, hitHeight))
             layout(width, height) {
-                handle.placeRelative(width - hitWidth, thumb.top(height.toFloat()).roundToInt())
+                val hitInset = ThumbInset.toPx() - (hitWidth - ThumbWidth.toPx()) / 2f
+                val x = (width - hitWidth - hitInset.roundToInt()).coerceAtLeast(0)
+                handle.placeRelative(x, thumb.top(height.toFloat()).roundToInt())
             }
         }
     }

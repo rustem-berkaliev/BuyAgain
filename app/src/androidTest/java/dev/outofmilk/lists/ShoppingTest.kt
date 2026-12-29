@@ -7,13 +7,13 @@ import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -78,6 +78,7 @@ class ShoppingTest {
     private fun switch(from: ShoppingList, to: ShoppingList) {
         compose.onNodeWithText(from.name).performClick()
         compose.onNodeWithText(to.name, substring = true).performClick()
+        compose.waitUntilDoesNotExist(isDialog())
     }
 
     @Test fun switchingListsClearsSearchBothWaysAndRestoresSelectionAndIcon() {
@@ -106,6 +107,33 @@ class ShoppingTest {
         compose.onNodeWithText(english.getString(R.string.undo)).assertDoesNotExist()
     }
 
+    @Test fun returningItemsSkipsUndoAndCreatingAnItemCanBeUndone() {
+        start()
+        val undo = compose.onNodeWithText(english.getString(R.string.undo))
+        val item = compose.onNodeWithContentDescription(tea.name)
+        val search = compose.onNode(hasSetTextAction())
+        val confirm = compose.onNodeWithContentDescription(english.getString(R.string.confirm_input))
+
+        item.performClick()
+        undo.assertIsDisplayed()
+        item.performClick()
+        item.assertIsOff()
+        undo.assertDoesNotExist()
+
+        item.performClick()
+        search.performTextInput(tea.name)
+        confirm.performClick()
+        item.assertIsOff()
+        undo.assertDoesNotExist()
+
+        search.performTextInput("Coffee")
+        confirm.performClick()
+        compose.onNodeWithContentDescription("Coffee").assertIsOff()
+        undo.performClick()
+        compose.onNodeWithContentDescription("Coffee").assertDoesNotExist()
+        item.assertIsOff()
+    }
+
     @Test fun dismissingUndoInEitherDirectionAndExpiryKeepTheChange() {
         start()
         val undo = hasText(english.getString(R.string.undo))
@@ -121,7 +149,8 @@ class ShoppingTest {
                 swipe(if (towardRight) left else right, if (towardRight) right else left)
             }
             compose.waitUntilDoesNotExist(undo, 2_000)
-            if (towardRight) item.assertIsOff() else item.assertIsOn()
+            item.assertIsOn().performClick()
+            item.assertIsOff()
         }
         item.performClick()
         compose.onNode(undo).assertIsDisplayed()
@@ -153,25 +182,29 @@ class ShoppingTest {
         }
         val main = compose.onNode(scrollbar)
         val mainThumb = compose.onNode(thumb)
+        fun scrollNearEdge(bar: SemanticsNodeInteraction) {
+            val inset = with(compose.density) { 4.dp.toPx() }
+            bar.performTouchInput {
+                val edge = width - inset
+                swipe(Offset(edge, height * 0.8f), Offset(edge, height * 0.45f), 600)
+            }
+        }
         fun thumbColors() = mainThumb.captureToImage().toPixelMap().let { pixels ->
             List(pixels.width) { x -> pixels[x, pixels.height / 2] }
         }
-        val idleColors = thumbColors()
+        mainThumb.assertDoesNotExist()
+        scrollNearEdge(main)
+        val scrollingColors = thumbColors()
         mainThumb.performTouchInput { down(center) }
         val heldColors = thumbColors()
-        assertTrue(heldColors.count { it != heldColors.first() } > idleColors.count { it != idleColors.first() })
-        val wine = if (dark) Color(0xffc78091) else LightHeaderColor
-        assertTrue(wine in heldColors)
-        assertTrue(wine !in idleColors)
+        assertTrue(heldColors != scrollingColors)
+        assertEquals(
+            scrollingColors.count { it != scrollingColors.first() },
+            heldColors.count { it != heldColors.first() }
+        )
         mainThumb.performTouchInput { up() }
-        assertEquals(idleColors, thumbColors())
-
-        val start = mainThumb.fetchSemanticsNode().boundsInRoot.center.y
-        main.performTouchInput {
-            val edge = width - 6f
-            swipe(Offset(edge, height * 0.8f), Offset(edge, height * 0.45f), 600)
-        }
-        assertTrue(mainThumb.fetchSemanticsNode().boundsInRoot.center.y > start)
+        compose.waitUntilDoesNotExist(thumb, 3_000)
+        scrollNearEdge(main)
         drag(main, mainThumb, down = true)
         lastItem.assertIsDisplayed()
         drag(main, mainThumb, down = false)
@@ -180,6 +213,8 @@ class ShoppingTest {
         compose.onNodeWithText(english.getString(R.string.transfer_items)).performClick()
         val panel = compose.onNode(scrollbar and hasAnyAncestor(isDialog()))
         val panelThumb = compose.onNode(thumb and hasAnyAncestor(isDialog()))
+        panelThumb.assertDoesNotExist()
+        scrollNearEdge(panel)
         drag(panel, panelThumb, down = true)
         compose.onNode(hasText(items.last().name) and hasAnyAncestor(isDialog())).assertIsDisplayed()
         drag(panel, panelThumb, down = false)

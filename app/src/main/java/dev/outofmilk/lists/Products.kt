@@ -111,7 +111,9 @@ fun Products(basket: Basket, model: ListsModel, lists: () -> Unit, menu: () -> U
     }
     fun add(item: Item) {
         val alreadyAdded = basket.items.contains(item) && !item.done
-        if (!alreadyAdded) model.change(basket) { it.prepend(listOf(item), locale) }
+        if (!alreadyAdded) model.change(basket, reversible = !item.done) {
+            it.prepend(listOf(item), locale)
+        }
         reset()
         already = alreadyAdded
     }
@@ -364,7 +366,7 @@ fun Products(basket: Basket, model: ListsModel, lists: () -> Unit, menu: () -> U
                             },
                             toggle = {
                                 if (done && term.isNotEmpty()) add(product)
-                                else model.change(basket) { it.toggle(product, locale) }
+                                else model.change(basket, reversible = !done) { it.toggle(product, locale) }
                             },
                             edit = { editor = product }
                         ) {
