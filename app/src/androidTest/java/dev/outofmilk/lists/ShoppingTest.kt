@@ -1,11 +1,14 @@
 package dev.outofmilk.lists
 
 import android.content.Context
+import android.content.res.Configuration
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
@@ -101,6 +104,86 @@ class ShoppingTest {
         compose.onNodeWithText(english.getString(R.string.undo)).performClick()
         compose.onNodeWithContentDescription(tea.name).assertIsOff()
         compose.onNodeWithText(english.getString(R.string.undo)).assertDoesNotExist()
+    }
+
+    @Test fun dismissingUndoInEitherDirectionAndExpiryKeepTheChange() {
+        start()
+        val undo = hasText(english.getString(R.string.undo))
+        val item = compose.onNodeWithContentDescription(tea.name)
+        val root = compose.onRoot()
+        val message = compose.onNodeWithText(english.getString(R.string.changed), substring = true)
+        for (towardRight in listOf(false, true)) {
+            item.performClick()
+            val y = message.fetchSemanticsNode().boundsInRoot.center.y
+            root.performTouchInput {
+                val left = Offset(width * 0.15f, y)
+                val right = Offset(width * 0.85f, y)
+                swipe(if (towardRight) left else right, if (towardRight) right else left)
+            }
+            compose.waitUntilDoesNotExist(undo, 2_000)
+            if (towardRight) item.assertIsOff() else item.assertIsOn()
+        }
+        item.performClick()
+        compose.onNode(undo).assertIsDisplayed()
+        compose.waitUntilDoesNotExist(undo, 6_000)
+        item.assertIsOn()
+    }
+
+    @Test fun scrollbarReachesBothEndsOnMainScreenAndInTransferPanel() {
+        val items = (1..45).map { index ->
+            Item(
+                listId = first.id,
+                name = "Item %02d".format(index) +
+                    if (index % 3 == 0) "\nSecond line\nThird line" else ""
+            )
+        }
+        val dark = (compose.activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        start(items, dark = dark)
+        val scrollbar = hasTestTag("list-scrollbar")
+        val firstItem = compose.onNodeWithText(items.first().name)
+        val lastItem = compose.onNodeWithText(items.last().name)
+        val thumb = hasTestTag("list-scrollbar-thumb")
+        fun drag(bar: SemanticsNodeInteraction, handle: SemanticsNodeInteraction, down: Boolean) {
+            val viewport = bar.fetchSemanticsNode().boundsInRoot
+            val start = handle.fetchSemanticsNode().boundsInRoot.center - viewport.topLeft
+            bar.performTouchInput {
+                swipe(start, Offset(start.x, if (down) height - 6f else 6f), 700)
+            }
+        }
+        val main = compose.onNode(scrollbar)
+        val mainThumb = compose.onNode(thumb)
+        fun thumbColors() = mainThumb.captureToImage().toPixelMap().let { pixels ->
+            List(pixels.width) { x -> pixels[x, pixels.height / 2] }
+        }
+        val idleColors = thumbColors()
+        mainThumb.performTouchInput { down(center) }
+        val heldColors = thumbColors()
+        assertTrue(heldColors.count { it != heldColors.first() } > idleColors.count { it != idleColors.first() })
+        val wine = if (dark) Color(0xffc78091) else LightHeaderColor
+        assertTrue(wine in heldColors)
+        assertTrue(wine !in idleColors)
+        mainThumb.performTouchInput { up() }
+        assertEquals(idleColors, thumbColors())
+
+        val start = mainThumb.fetchSemanticsNode().boundsInRoot.center.y
+        main.performTouchInput {
+            val edge = width - 6f
+            swipe(Offset(edge, height * 0.8f), Offset(edge, height * 0.45f), 600)
+        }
+        assertTrue(mainThumb.fetchSemanticsNode().boundsInRoot.center.y > start)
+        drag(main, mainThumb, down = true)
+        lastItem.assertIsDisplayed()
+        drag(main, mainThumb, down = false)
+        firstItem.assertIsDisplayed()
+        compose.onNodeWithContentDescription(english.getString(R.string.menu)).performClick()
+        compose.onNodeWithText(english.getString(R.string.transfer_items)).performClick()
+        val panel = compose.onNode(scrollbar and hasAnyAncestor(isDialog()))
+        val panelThumb = compose.onNode(thumb and hasAnyAncestor(isDialog()))
+        drag(panel, panelThumb, down = true)
+        compose.onNode(hasText(items.last().name) and hasAnyAncestor(isDialog())).assertIsDisplayed()
+        drag(panel, panelThumb, down = false)
+        compose.onNode(hasText(items.first().name) and hasAnyAncestor(isDialog())).assertIsDisplayed()
     }
 
     @Test fun dragScrollsPastInitialViewportAndCancelKeepsOrder() {

@@ -18,8 +18,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
@@ -211,7 +209,6 @@ fun Products(basket: Basket, model: ListsModel, lists: () -> Unit, menu: () -> U
     val positions = remember(activeItems) { activeItems.mapIndexed { i, item -> item.id to i }.toMap() }
     val activeBackground = if (dark) Color(0xff1d342b) else Color(0xffe6f2e8)
     val activeTone = if (dark) Color(0xff99dcbf) else Color(0xff226044)
-    val indicatorColor = if (dark) Color(0xffe7b9b6) else LightHeaderColor
 
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
@@ -252,9 +249,12 @@ fun Products(basket: Basket, model: ListsModel, lists: () -> Unit, menu: () -> U
         }
     }
 
-    Box(Modifier.fillMaxSize()
-        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-        .listScrollIndicator(state, indicatorColor)
+    ListWithScrollbar(
+        state,
+        modifier = Modifier.fillMaxSize()
+            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
+        enabled = drag == null,
+        listModifier = Modifier.fillMaxSize()
         .clipToBounds()
         .pointerInput(activeItems, term, layoutDirection) {
             if (term.isNotEmpty() || activeItems.size < 2) return@pointerInput
@@ -581,29 +581,3 @@ private fun GroupField(group: String, groups: List<String>, change: (String) -> 
         }
     }
 }
-
-internal fun Modifier.listScrollIndicator(state: LazyListState, color: Color): Modifier =
-    drawWithContent {
-        drawContent()
-        val indicator = state.scrollIndicatorState ?: return@drawWithContent
-        val content = indicator.contentSize
-        val viewport = indicator.viewportSize
-        if (content == Int.MAX_VALUE || viewport <= 0 ||
-            (!state.canScrollForward && !state.canScrollBackward)
-        ) return@drawWithContent
-        val travel = (content - viewport).coerceAtLeast(1)
-        val fraction = when {
-            !state.canScrollBackward -> 0f
-            !state.canScrollForward -> 1f
-            else -> (indicator.scrollOffset / travel.toFloat()).coerceIn(0f, 1f)
-        }
-        val width = 4.dp.toPx()
-        val height = (size.height * viewport / content.coerceAtLeast(viewport))
-            .coerceIn(24.dp.toPx().coerceAtMost(size.height), size.height)
-        drawRoundRect(
-            color = color.copy(alpha = 0.8f),
-            topLeft = Offset(size.width - width - 2.dp.toPx(), (size.height - height) * fraction),
-            size = Size(width, height),
-            cornerRadius = CornerRadius(width / 2)
-        )
-    }

@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource as str
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.dismiss
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
@@ -186,12 +187,26 @@ internal fun Shopping(
             }
         }
         undo?.let { offer ->
-            Snackbar(action = {
-                TextButton(onClick = model::undoChange) {
-                    Text(str(R.string.undo), color = MaterialTheme.colorScheme.inversePrimary)
+            key(offer.expiresAt) {
+                SwipeToDismissBox(
+                    state = rememberSwipeToDismissBoxState(),
+                    backgroundContent = {},
+                    modifier = Modifier.semantics {
+                        dismiss {
+                            model.dismiss()
+                            true
+                        }
+                    },
+                    onDismiss = { model.dismiss() }
+                ) {
+                    Snackbar(action = {
+                        TextButton(onClick = model::undoChange) {
+                            Text(str(R.string.undo), color = MaterialTheme.colorScheme.inversePrimary)
+                        }
+                    }) {
+                        Text(str(R.string.undo_countdown, str(R.string.changed), offer.secondsLeft))
+                    }
                 }
-            }) {
-                Text(str(R.string.undo_countdown, str(R.string.changed), offer.secondsLeft))
             }
         }
     }

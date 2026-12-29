@@ -104,9 +104,13 @@ body{margin:0;background:light-dark(#f4f0ed,#161413);display:grid;min-height:100
 #prisma .sheet .save-list{width:auto;margin-left:auto}
 #prisma .shopping-scroll{position:relative;display:flex;flex-direction:column;min-height:0}
 #prisma .rows{scrollbar-width:none}
-#prisma .scroll-thumb{position:absolute;right:2px;top:0;width:4px;border-radius:4px;background:var(--accent);opacity:.8;pointer-events:none}
+#prisma .toast{touch-action:pan-y}
+#prisma .scroll-thumb{position:absolute;right:0;top:0;width:14px;touch-action:none;cursor:grab;z-index:2}
+#prisma .scroll-thumb::before{content:"";position:absolute;inset:0 2px 0 auto;width:4px;border-radius:4px;background:light-dark(#793538,#c78091);opacity:.72;transition:width .12s,opacity .12s}
+#prisma .scroll-thumb.held{cursor:grabbing}
+#prisma .scroll-thumb.held::before{width:8px;opacity:1}
 #prisma .transfer-scroll{position:relative}
-#prisma .transfer-options{overflow:auto;max-height:42dvh;scrollbar-width:none;padding-right:8px}
+#prisma .transfer-options{overflow:auto;max-height:42dvh;scrollbar-width:none}
 #prisma .transfer-options label{display:flex;align-items:center;gap:12px;min-height:48px;padding:4px 12px}
 #prisma .transfer-options input{flex:none;width:20px;height:20px;accent-color:var(--accent)}
 #prisma .transfer-options span{min-width:0;overflow-wrap:anywhere}
@@ -133,11 +137,28 @@ function updateScrollThumb(scroller,thumb){
  const range=scroller.scrollHeight-scroller.clientHeight
  thumb.hidden=range<=0
  if(thumb.hidden)return
- const height=Math.min(scroller.clientHeight,Math.max(24,scroller.clientHeight**2/scroller.scrollHeight))
+ const height=Math.min(scroller.clientHeight*.9,Math.max(28,scroller.clientHeight**2/scroller.scrollHeight))
  thumb.style.height=height+'px'
  thumb.style.transform=`translateY(${scroller.scrollTop/range*(scroller.clientHeight-height)}px)`
 }
+function makeThumbDraggable(scroller,thumb){
+ let grab
+ thumb.onpointerdown=e=>{
+   if(!e.isPrimary || e.button!==0)return
+   thumb.setPointerCapture(e.pointerId)
+   thumb.classList.add('held')
+   grab=e.clientY-thumb.getBoundingClientRect().top
+ }
+ thumb.onpointermove=e=>{
+   if(!thumb.hasPointerCapture(e.pointerId))return
+   const travel=scroller.clientHeight-thumb.offsetHeight
+   const top=e.clientY-scroller.getBoundingClientRect().top-grab
+   scroller.scrollTop=top/travel*(scroller.scrollHeight-scroller.clientHeight)
+ }
+ thumb.onlostpointercapture=()=>thumb.classList.remove('held')
+}
 function attachScrollThumb(scroller,thumb){
+ makeThumbDraggable(scroller,thumb)
  const update=()=>updateScrollThumb(scroller,thumb)
  scroller.addEventListener('scroll',update)
  new ResizeObserver(update).observe(scroller)
@@ -147,6 +168,36 @@ const updateThumb=attachScrollThumb(rows,q('.scroll-thumb'))
 const transferResize=new ResizeObserver(([{target}])=>updateScrollThumb(target,target.nextElementSibling))
 
 let en=false, seq=0, timer, trigger
+let toastSwipe
+function resetToastSwipe(){
+ toastSwipe=null
+ toast.style.translate=''
+}
+toast.onpointerdown=e=>{
+ if(!e.isPrimary || e.button!==0 || q('.toast button').hidden)return
+ toastSwipe={id:e.pointerId,x:e.clientX,y:e.clientY}
+}
+toast.onpointermove=e=>{
+ if(toastSwipe?.id!==e.pointerId || toast.hidden)return
+ const dx=e.clientX-toastSwipe.x,dy=e.clientY-toastSwipe.y
+ if(!toastSwipe.active){
+   if(Math.abs(dy)>8 && Math.abs(dy)>Math.abs(dx)){resetToastSwipe();return}
+   if(Math.abs(dx)<=8)return
+   toast.setPointerCapture(e.pointerId)
+   toastSwipe.active=true
+ }
+ toast.style.translate=dx+'px'
+}
+toast.onpointerup=e=>{
+ if(toastSwipe?.id!==e.pointerId)return
+ if(toastSwipe.active && Math.abs(e.clientX-toastSwipe.x)>=56){
+   clearTimeout(timer)
+   toast.hidden=true
+ }
+ resetToastSwipe()
+}
+toast.onpointercancel=resetToastSwipe
+toast.onlostpointercapture=e=>{if(e.target===toast)resetToastSwipe()}
 let language='system', theme='system'
 const icons=['GENERAL','GROCERIES','PHARMACY','HOUSEHOLD','CLOTHING']
 const tr=(ru,eng)=>en?eng:ru
@@ -181,6 +232,7 @@ function btn(p,name,label,fn,cls=''){let e=el(p,'button',cls);e.type='button';if
 icon(q('.add'),'check')
 icon(q('.clear'),'x')
 function undo(msg){
+ resetToastSwipe()
  const owner=l
  const snapshot=structuredClone([l.a,l.b,l.modes,l.manual])
  const scroll=rows.scrollTop
@@ -704,6 +756,7 @@ function transferItems(){
    const options=el(scroll,'div','transfer-options')
    const thumb=el(scroll,'div','scroll-thumb')
    thumb.setAttribute('aria-hidden','true')
+   makeThumbDraggable(options,thumb)
    options.addEventListener('scroll',()=>updateScrollThumb(options,thumb))
    transferResize.observe(options)
    const count=el(sheet,'p','setting')

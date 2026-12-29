@@ -132,36 +132,33 @@ internal fun ColumnScope.TransferPanel(
         val sections = remember(source, locale) {
             listOf(source.section(false, locale = locale), source.section(true, locale = locale))
         }
-        LazyColumn(
-            Modifier.weight(1f, fill = false)
-                .listScrollIndicator(itemScroll, MaterialTheme.colorScheme.primary)
-                .padding(end = 8.dp),
-            state = itemScroll
-        ) {
-            sections.forEachIndexed { index, products ->
-                item {
-                    Text(
-                        str(if (index == 0) R.string.buy else R.string.checked),
-                        Modifier.padding(vertical = 8.dp),
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                }
-                if (products.isEmpty()) item { Text(str(R.string.empty)) }
-                items(products, key = { it.id }) { product ->
-                    val checked = product.id in selectedIds
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            .toggleable(checked, role = Role.Checkbox) {
-                                selected = if (it) selected + product.id else selected - product.id
-                            }.padding(vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(checked, onCheckedChange = null, modifier = Modifier.padding(end = 12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(product.name)
-                            val supporting = listOf(product.group, product.note).filter { it.isNotBlank() }
-                            if (supporting.isNotEmpty()) {
-                                Text(supporting.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+        ListWithScrollbar(itemScroll, Modifier.weight(1f, fill = false)) {
+            LazyColumn(state = itemScroll) {
+                sections.forEachIndexed { index, products ->
+                    item {
+                        Text(
+                            str(if (index == 0) R.string.buy else R.string.checked),
+                            Modifier.padding(vertical = 8.dp),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+                    if (products.isEmpty()) item { Text(str(R.string.empty)) }
+                    items(products, key = { it.id }) { product ->
+                        val checked = product.id in selectedIds
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                .toggleable(checked, role = Role.Checkbox) {
+                                    selected = if (it) selected + product.id else selected - product.id
+                                }.padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(checked, onCheckedChange = null, modifier = Modifier.padding(end = 12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(product.name)
+                                val supporting = listOf(product.group, product.note).filter { it.isNotBlank() }
+                                if (supporting.isNotEmpty()) {
+                                    Text(supporting.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+                                }
                             }
                         }
                     }
