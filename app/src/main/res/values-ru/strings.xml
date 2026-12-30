@@ -48,7 +48,6 @@
     <string name="edit_list">Редактировать список</string>
     <string name="edit_named_list">Редактировать список %1$s</string>
     <string name="load">Импортировать список</string>
-    <string name="confirm_import">Импортировать</string>
     <string name="import_error">Не удалось импортировать файл. Выберите совместимый JSON или CSV старого Out of Milk в UTF-8.</string>
     <string name="export_error">Не удалось сохранить список.</string>
     <string name="menu_items">Товары и группы</string>
@@ -81,6 +80,12 @@
     <string name="selected_items">Выбрано: %1$d</string>
     <string name="items_moved">Товары перемещены</string>
     <string name="transfer_error">Не удалось перенести товары. Попробуйте ещё раз.</string>
+    <plurals name="delete_list_items">
+        <item quantity="one">Будут удалены список и %d товар</item>
+        <item quantity="few">Будут удалены список и %d товара</item>
+        <item quantity="many">Будут удалены список и %d товаров</item>
+        <item quantity="other">Будут удалены список и %d товара</item>
+    </plurals>
     <plurals name="group_item_count">
         <item quantity="one">%d товар</item>
         <item quantity="few">%d товара</item>

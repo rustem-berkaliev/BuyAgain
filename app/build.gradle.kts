@@ -12,7 +12,7 @@ plugins {
     id("com.google.devtools.ksp") version "2.3.6"
 }
 
-val versionSeries = "0.4"
+val versionSeries = "0.5"
 
 @DisableCachingByDefault(because = "Allocates a local build number when packaging the app")
 abstract class WriteBuildNumber : DefaultTask() {
@@ -84,8 +84,10 @@ androidComponents.onVariants { variant ->
     packagingTasks += "$path:package$suffix"
     packagingTasks += "$path:package${suffix}Bundle"
     variant.outputs.forEach { output ->
+        val apkBaseName = output.outputFileName.get().removeSuffix(".apk")
         output.versionName.set(buildNumber.map { "$series.$it" })
         output.versionCode.set(buildNumber.map { it + 1 })
+        output.outputFileName.set(output.versionName.map { "${apkBaseName}_v$it.apk" })
     }
 }
 

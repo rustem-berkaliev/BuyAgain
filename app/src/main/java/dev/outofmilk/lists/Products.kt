@@ -411,17 +411,22 @@ fun Products(basket: Basket, model: ListsModel, lists: () -> Unit, menu: () -> U
             }
         }
     }
-    if (choose) Sheet({ choose = false }) {
+    if (choose && editor == null) Sheet({ choose = false }) {
         Heading(str(R.string.choose))
         exact.forEachIndexed { i,v ->
             val section = str(if (v.done) R.string.checked else R.string.buy)
             Choice(listOf("${i+1}. ${v.name}",section,v.group,v.note).filter(String::isNotBlank).joinToString(" · ")) { add(v) }
         }
-        Choice(str(R.string.another)) { choose = false; editor = Item(listId = info.id,name = term) }
+        Choice(str(R.string.another)) { editor = Item(listId = info.id, name = term) }
     }
     editor?.let { draft ->
         val existing = basket.items.any { it.id == draft.id }
-        Editor(draft,existing,groups,{ editor = null }) { updated ->
+        val back = { editor = null }
+        val close = {
+            editor = null
+            choose = false
+        }
+        Editor(draft, existing, groups, close, back) { updated ->
             editor = null
             if (!existing && updated != null) add(updated)
             else model.change(basket) { old ->
@@ -520,19 +525,26 @@ private fun GripBars(color: Color, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Editor(item: Item, existing: Boolean, groups: List<String>, close: () -> Unit, save: (Item?) -> Unit) {
+private fun Editor(
+    item: Item,
+    existing: Boolean,
+    groups: List<String>,
+    close: () -> Unit,
+    back: () -> Unit,
+    save: (Item?) -> Unit
+) {
     var name by rememberSaveable { mutableStateOf(item.name) }
     var group by rememberSaveable { mutableStateOf(item.group) }
     var note by rememberSaveable { mutableStateOf(item.note) }
-    var confirm by remember { mutableStateOf(false) }
-    Sheet(close) {
+    var confirm by rememberSaveable { mutableStateOf(false) }
+    val cancel = { confirm = false }
+    Sheet(close, back = if (confirm) cancel else back) {
         if (confirm) {
-            Heading(str(R.string.remove) + "?")
+            PanelHeading(str(R.string.remove) + "?", cancel)
             Text(listOf(item.name,item.group,item.note).filter(String::isNotBlank).joinToString(" · "))
-            Choice(str(R.string.delete)) { save(null) }
-            Choice(str(R.string.cancel)) { confirm = false }
+            DeleteActions(delete = { save(null) }, cancel = cancel)
         } else {
-            Heading(str(if (existing) R.string.edit else R.string.details))
+            PanelHeading(str(if (existing) R.string.edit else R.string.details), back)
             Field(str(R.string.name),name) { name = it }
             GroupField(group, groups) { group = it }
             Field(str(R.string.note), note, minLines = 2) { note = it }

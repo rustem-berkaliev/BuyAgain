@@ -79,9 +79,12 @@ body{margin:0;background:light-dark(#f4f0ed,#161413);display:grid;min-height:100
 #prisma .edit-actions{justify-content:space-between}
 #prisma .sheet .text-action{width:auto;color:var(--accent);font-size:.875rem;font-weight:500}
 #prisma .sheet .text-action.danger{color:light-dark(#ba272b,#ff9994)}
+#prisma .list-edit-preview{padding-bottom:12px}
+#prisma .sheet .list-edit-outline .text-action{position:relative;padding-inline:20px}
+#prisma .list-edit-outline .text-action::before{content:"";position:absolute;inset:6px 0;border:1px solid color-mix(in srgb,currentColor 65%,transparent);border-radius:999px;pointer-events:none}
 #prisma .edit-actions .save-action,#prisma .sheet .next-action{margin-left:auto}
-#prisma .sheet .transfer-actions{gap:8px}
-#prisma .sheet .transfer-actions button{flex:1;justify-content:center;text-align:center;padding:8px 4px}
+#prisma .sheet .sheet-back{position:relative;color:var(--accent)}
+#prisma .sheet .sheet-back::before{content:"";position:absolute;inset:5px;border:1px solid currentColor;border-radius:50%;pointer-events:none}
 #prisma .sheet .sheet-back+strong{padding-left:0}
 #prisma .rows .section{z-index:1}
 #prisma .rows{overscroll-behavior:contain}
@@ -137,6 +140,8 @@ body{margin:0;background:light-dark(#f4f0ed,#161413);display:grid;min-height:100
 <script>
 (()=>{
 const root=document.getElementById('prisma'),q=s=>root.querySelector(s),entry=q('.entry input'),rows=q('.rows'),veil=q('.veil'),sheet=q('.sheet'),toast=q('.toast')
+const previewParams=new URLSearchParams(location.search)
+const listEditPreview=previewParams.get('list-editor')
 function attachScrollThumb(scroller,thumb){
  let grab, hideTimer
  function update(){
@@ -185,7 +190,7 @@ function attachScrollThumb(scroller,thumb){
 const {update:updateThumb}=attachScrollThumb(rows,q('.scroll-thumb'))
 let transferScrollbar
 
-let en=false, seq=0, timer, trigger
+let en=false, seq=0, timer, trigger, previousStep
 let toastSwipe
 function resetToastSwipe(){
  toastSwipe=null
@@ -386,8 +391,9 @@ function attachGrip(row,index,name){
     handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=end
   }
 }
-function close(){transferScrollbar?.dispose();transferScrollbar=null;veil.hidden=true;for(let x of root.children) x.inert=false;trigger?.focus()}
+function close(){transferScrollbar?.dispose();transferScrollbar=null;previousStep=null;veil.hidden=true;for(let x of root.children) x.inert=false;trigger?.focus()}
 function open(title,{showTitle=true,back}={}){
+ previousStep=back
  transferScrollbar?.dispose();transferScrollbar=null
  if(veil.hidden){trigger=document.activeElement;toast.hidden=true}
  veil.hidden=false
@@ -428,7 +434,7 @@ function submit(name){
      add(v)
    })
  })
- btn(sheet,null,tr('Создать ещё один','Create another'),()=>editor(null,{name,group:''}),'sel')
+ btn(sheet,null,tr('Создать ещё один','Create another'),()=>editor(null,{name,group:''},undefined,()=>submit(name)),'sel')
 }
 function add(item,fromCatalog=false){
  const existing=l.b.includes(item)
@@ -455,15 +461,15 @@ function add(item,fromCatalog=false){
  if(!fromCatalog)rows.scrollTop=0
  if(!fromCatalog)entry.focus()
 }
-function editor(item,parts){
- open(item?tr('Изменить товар','Edit item'):tr('Новый товар','New item'))
+function editor(item,parts,draft,back=close){
+ open(item?tr('Изменить товар','Edit item'):tr('Новый товар','New item'),{back})
  function field(label,value,tag='input'){
    const input=el(el(sheet,'label','setting',label),tag)
    input.value=value
    return input
  }
- const name=field(tr('Название *','Name *'),item?.name??parts.name)
- const group=field(tr('Группа','Group'),item?.group??parts.group)
+ const name=field(tr('Название *','Name *'),draft?.name??item?.name??parts.name)
+ const group=field(tr('Группа','Group'),draft?.group??item?.group??parts.group)
  group.placeholder=tr('Выбрать или ввести','Choose or type')
  btn(group.parentNode,null,tr('Очистить поле','Clear field'),()=>{group.value='';group.focus()})
  const choices=el(sheet,'datalist')
@@ -471,7 +477,7 @@ function editor(item,parts){
  group.setAttribute('list',choices.id)
  const groups=[...new Set(all().map(x=>x.group).filter(Boolean))].sort(compare)
  for(const value of groups)el(choices,'option').value=value
- const note=field(tr('Комментарий','Comment'),item?.note||'','textarea')
+ const note=field(tr('Комментарий','Comment'),draft?.note??item?.note??'','textarea')
  note.rows=2
  const error=el(sheet,'div','danger')
  error.setAttribute('role','alert')
@@ -487,15 +493,15 @@ function editor(item,parts){
    render()
  },'text-action save-action')
  if(item)actions.prepend(btn(actions,null,tr('Удалить товар','Delete item'),()=>{
-   open(tr('Удалить товар?','Delete item?'))
+   const cancel=()=>editor(item,parts,{name:name.value,group:group.value,note:note.value},back)
+   open(tr('Удалить товар?','Delete item?'),{back:cancel})
    el(sheet,'p','setting',[item.name,item.group,item.note].filter(Boolean).join(' · '))
-   btn(sheet,null,tr('Удалить','Delete'),()=>{
+   deleteActions(()=>{
      close()
      undo(tr('Товар удалён','Item deleted'))
      removeItem(item)
      render()
-   },'danger')
-   btn(sheet,null,tr('Отмена','Cancel'),close)
+   },cancel)
  },'text-action danger'))
  name.focus()
 }
@@ -630,7 +636,7 @@ entry.oninput=()=>{toast.hidden=true;render();rows.scrollTop=0}
 q('.clear').onclick=()=>{entry.value='';entry.oninput();entry.focus()}
 q('.entry').onsubmit=e=>{e.preventDefault();if(entry.value.trim())submit(entry.value.trim())}
 function optionPanel(title,options,value,apply){
- open(title)
+ open(title,{back:q('.more').onclick})
  for(const [id,label] of options){
    btn(sheet,id===value?'check':null,label,()=>{apply(id);render();close()},id===value?'sel':'')
  }
@@ -639,22 +645,41 @@ const languageLabel=()=>tr('Язык интерфейса','Interface language')
 const themeLabel=()=>tr('Тема приложения','App theme')
 const orderNames={az:'ASC',za:'DESC',manual:'MANUAL',group:'GROUP'}
 const orderIds=Object.fromEntries(Object.entries(orderNames).map(([id,name])=>[name,id]))
+function deleteActions(remove,back){
+ const actions=el(sheet,'div','flex edit-actions')
+ btn(actions,null,tr('Удалить','Delete'),remove,'text-action danger')
+ btn(actions,null,tr('Отмена','Cancel'),back,'text-action')
+}
+function fileActions(back,save){
+ const actions=el(sheet,'div','flex edit-actions')
+ btn(actions,null,tr('Отмена','Cancel'),back,'text-action')
+ btn(actions,null,tr('Сохранить','Save'),save,'text-action')
+}
 function saveFile(){
- const items=[...l.a.map(x=>[x,false]),...l.b.map(x=>[x,true])].map(([x,checked])=>({
-   name:x.name,group:x.group,comment:x.note,checked,position:checked || l.manual===null?null:l.manual.indexOf(x.id)
- }))
- const file={version:1,name:l.name,icon:l.icon,buyOrder:orderNames[l.modes[0]],checkedOrder:orderNames[l.modes[1]],items}
- const link=document.createElement('a')
- link.href=URL.createObjectURL(new Blob([JSON.stringify(file,null,2)],{type:'application/json'}))
+ const title=tr('Сохранить полный список','Save full list')
+ const back=q('.more').onclick
  const slug=l.name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'') || 'list'
- link.download='buyagain.'+slug+'.json'
- link.click()
- setTimeout(()=>URL.revokeObjectURL(link.href),1000)
- close()
+ const fileName='buyagain.'+slug+'.json'
+ open(title,{back})
+ el(sheet,'p','setting',l.name)
+ el(sheet,'p','setting',fileName)
+ fileActions(back,()=>{
+   const items=[...l.a.map(x=>[x,false]),...l.b.map(x=>[x,true])].map(([x,checked])=>({
+     name:x.name,group:x.group,comment:x.note,checked,position:checked || l.manual===null?null:l.manual.indexOf(x.id)
+   }))
+   const file={version:1,name:l.name,icon:l.icon,buyOrder:orderNames[l.modes[0]],checkedOrder:orderNames[l.modes[1]],items}
+   const link=document.createElement('a')
+   link.href=URL.createObjectURL(new Blob([JSON.stringify(file,null,2)],{type:'application/json'}))
+   link.download=fileName
+   link.click()
+   setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+   close()
+ })
 }
 function showImport(){
  const title=tr('Импортировать список','Import list')
- open(title)
+ const back=q('.title').onclick
+ open(title,{back})
  el(sheet,'p','setting',tr('В макете доступен JSON. В Android также доступен CSV старого Out of Milk.',
    'This mockup opens JSON. Android also opens legacy Out of Milk CSV.'))
  const input=el(sheet,'input','setting')
@@ -685,9 +710,10 @@ function showImport(){
        result.manual=positioned.sort((a,b)=>a[1]-b[1]).map(([id])=>id)
        if(result.modes[0]==='manual')result.a.sort((a,b)=>result.manual.indexOf(a.id)-result.manual.indexOf(b.id))
      }
-     open(title)
+     if(!input.isConnected || veil.hidden)return
+     open(title,{back})
      el(sheet,'p','setting',result.name+' · '+counts(result))
-     btn(sheet,'check',title,()=>{lists.push(result);select(result)},'sel')
+     fileActions(back,()=>{lists.push(result);select(result)})
    }catch{
      error.textContent=tr('Не удалось импортировать JSON.','Could not import JSON.')
    }
@@ -702,12 +728,14 @@ function select(x){
  rows.scrollTop=0
 }
 function listForm(x,draft){
- open(x?tr('Редактировать список','Edit list'):tr('Создать список','New list'))
+ open(x?tr('Редактировать список','Edit list'):tr('Создать список','New list'),{back:q('.title').onclick})
  const name=el(el(sheet,'label','setting',tr('Название','Name')),'input')
  name.value=draft?.name??x?.name??''
  const types=tr(['Обычная','Продукты','Аптека','Хозтовары','Одежда'],['General','Groceries','Pharmacy','Household','Clothing'])
  const symbol=choose(tr('Иконка списка','List icon'),icons.map((id,i)=>[id,types[i]]),draft?.icon??x?.icon??icons[0])
  const actions=x?el(sheet,'div','flex edit-actions'):sheet
+ if(x && (listEditPreview==='plain' || listEditPreview==='outline'))actions.classList.add('list-edit-preview')
+ if(x && listEditPreview==='outline')actions.classList.add('list-edit-outline')
  if(x)btn(actions,null,tr('Удалить','Delete'),()=>confirmDelete(x,()=>listForm(x,{name:name.value,icon:symbol.value})),'text-action danger')
  const save=btn(actions,x?null:'check',tr('Сохранить','Save'),()=>{
    if(!name.value.trim())return
@@ -728,18 +756,31 @@ function group(label){
 function editGroups(){
  const title=tr('Редактировать группы','Edit groups')
  const products=[...l.a,...l.b]
- open(title)
+ open(title,{back:q('.more').onclick})
  const names=[...new Set(products.map(item=>item.group).filter(name=>name.trim()))].sort(compare)
  if(!names.length)el(sheet,'p','setting',tr('Групп пока нет','No groups yet'))
  for(const name of names){
    const members=products.filter(item=>item.group===name)
-   btn(sheet,null,name,()=>{
-     open(title)
+   function edit(draft=name){
+     open(title,{back:editGroups})
      const field=el(el(sheet,'label','setting',tr('Группа','Group')),'input')
-     field.value=name
+     field.value=draft
      const error=el(sheet,'p','danger')
      error.setAttribute('role','alert')
-     const save=btn(sheet,null,tr('Сохранить','Save'),()=>{
+     const actions=el(sheet,'div','flex edit-actions')
+     btn(actions,null,tr('Удалить группу','Delete group'),()=>{
+       const back=()=>edit(field.value)
+       open(title,{back})
+       el(sheet,'p','setting',tr(`Удалить группу «${name}»? Товары останутся без группы.`,
+         `Delete “${name}”? Items will become ungrouped.`))
+       el(sheet,'p','setting',tr('Товаров в группе: ','Items in group: ')+members.length)
+       deleteActions(()=>{
+         members.forEach(item=>{item.group=''})
+         render()
+         editGroups()
+       },back)
+     },'text-action danger')
+     const save=btn(actions,null,tr('Сохранить','Save'),()=>{
        const value=field.value.trim()
        if(!value)return
        if(names.some(other=>other!==name && key(other)===key(value))){
@@ -750,22 +791,11 @@ function editGroups(){
        members.forEach(item=>{item.group=value})
        render()
        editGroups()
-     },'sel')
+     },'text-action')
+     save.disabled=!field.value.trim()
      field.oninput=()=>{save.disabled=!field.value.trim();error.textContent=''}
-     btn(sheet,null,tr('Удалить группу','Delete group'),()=>{
-       open(title)
-       el(sheet,'p','setting',tr(`Удалить группу «${name}»? Товары останутся без группы.`,
-         `Delete “${name}”? Items will become ungrouped.`))
-       el(sheet,'p','setting',tr('Товаров в группе: ','Items in group: ')+members.length)
-       btn(sheet,null,tr('Удалить','Delete'),()=>{
-         members.forEach(item=>{item.group=''})
-         render()
-         editGroups()
-       },'danger')
-       btn(sheet,null,tr('Отмена','Cancel'),editGroups)
-     },'danger')
-     btn(sheet,null,tr('Назад','Back'),editGroups)
-   })
+   }
+   btn(sheet,null,name,()=>edit())
  }
 }
 function transferItems(){
@@ -776,7 +806,7 @@ function transferItems(){
  let itemScroll=0
  let destination=''
  function showItems(){
-   open(title)
+   open(title,{back:q('.more').onclick})
    if(!targets.length){
      el(sheet,'p','setting',tr('Создайте ещё один список, чтобы скопировать или переместить товары.',
        'Create another list to copy or move items.'))
@@ -838,7 +868,7 @@ function transferItems(){
      render()
      close()
    }
-   const actions=el(sheet,'div','flex transfer-actions')
+   const actions=el(sheet,'div','flex edit-actions')
    const move=btn(actions,null,tr('Переместить','Move'),()=>apply(true),'text-action')
    const copy=btn(actions,null,tr('Скопировать','Copy'),()=>apply(false),'text-action')
    target.onchange=()=>{
@@ -850,16 +880,19 @@ function transferItems(){
  showItems()
 }
 function confirmDelete(x,cancel){
- open(tr('Удалить список?','Delete list?'))
- el(sheet,'p','setting',x.name+' · '+(x.a.length+x.b.length))
- const actions=el(sheet,'div','flex edit-actions')
- btn(actions,null,tr('Удалить','Delete'),()=>{
+ open(tr('Удалить список?','Delete list?'),{back:cancel})
+ el(sheet,'p','setting',x.name)
+ const count=x.a.length+x.b.length
+ const form=new Intl.PluralRules(en?'en':'ru').select(count)
+ const item=en?(form==='one'?'item':'items'):({one:'товар',few:'товара',many:'товаров',other:'товара'}[form])
+ el(sheet,'p','setting',tr(`Будут удалены список и ${count} ${item}`,
+   `The list and ${count} ${item} will be deleted.`))
+ deleteActions(()=>{
    lists.splice(lists.indexOf(x),1)
    if(!lists.length)lists.push(list(tr('Покупки','Shopping')))
    if(x===l)select(lists[0])
    else q('.title').click()
- },'text-action danger')
- btn(actions,null,tr('Отмена','Cancel'),cancel,'text-action')
+ },cancel)
 }
 q('.more').onclick=()=>{
  open(tr('Действия списка','List actions'),{showTitle:false})
@@ -872,7 +905,7 @@ q('.more').onclick=()=>{
    }).join('\n')
    try{await navigator.clipboard.writeText(value);close()}
    catch{
-     open(tr('Скопировать в буфер обмена','Copy to clipboard'))
+     open(tr('Скопировать в буфер обмена','Copy to clipboard'),{back:q('.more').onclick})
      const field=el(sheet,'textarea','setting')
      field.readOnly=true
      field.value=value
@@ -897,7 +930,7 @@ q('.more').onclick=()=>{
    document.documentElement.style.colorScheme=value==='system'?'light dark':value
  }))
  btn(sheet,null,tr('О приложении','About'),()=>{
- open('Buy Again v.0.4.x')
+ open('Buy Again v.0.5.x',{back:q('.more').onclick})
  el(sheet,'p','setting','Pet-проект - "Список покупок"')
  const url='https://github.com/rustem-berkaliev/BuyAgain'
  el(sheet,'a','setting',url).href=url
@@ -921,8 +954,14 @@ q('.title').onclick=()=>{
  })
 }
 veil.onclick=e=>{if(e.target===veil)close()}
-root.onkeydown=e=>{if(e.key==='Escape'&&!veil.hidden)close()}
+root.onkeydown=e=>{if(e.key==='Escape'&&!veil.hidden)(previousStep??close)()}
 render()
+if(listEditPreview==='plain' || listEditPreview==='outline'){
+ const scheme=previewParams.get('theme')
+ if(scheme==='light' || scheme==='dark')document.documentElement.style.colorScheme=scheme
+ q('.title').click()
+ sheet.querySelector('.list-choice[aria-current="true"] + button').click()
+}
 })()
 </script>
 </div>

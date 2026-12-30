@@ -14,7 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource as str
 import androidx.compose.ui.platform.LocalConfiguration
@@ -25,7 +24,7 @@ import java.text.Collator
 import java.util.Locale
 
 @Composable
-internal fun GroupsPanel(basket: Basket, save: (previous: String, name: String) -> Unit) {
+internal fun GroupsPanel(basket: Basket, back: () -> Unit, save: (previous: String, name: String) -> Unit) {
     var group by rememberSaveable { mutableStateOf<String?>(null) }
     var name by rememberSaveable { mutableStateOf("") }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
@@ -34,22 +33,24 @@ internal fun GroupsPanel(basket: Basket, save: (previous: String, name: String) 
     val current = group
     val count = counts[current]
     val locale = LocalConfiguration.current.locales[0]
-    Heading(str(R.string.edit_groups))
+    val backToGroups = { group = null }
+    val cancelDelete = { confirmDelete = false }
+    val stepBack = when {
+        current == null || count == null -> null
+        confirmDelete -> cancelDelete
+        else -> backToGroups
+    }
+    SheetBackHandler(stepBack)
+    PanelHeading(str(R.string.edit_groups), stepBack ?: back)
     when {
         current != null && count != null && confirmDelete -> {
             Text(str(R.string.confirm_delete_group, current))
             Text(pluralStringResource(R.plurals.group_item_count, count, count))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = { confirmDelete = false }) { Text(str(R.string.cancel)) }
-                Button(
-                    onClick = {
-                        save(current, "")
-                        group = null
-                        confirmDelete = false
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                ) { Text(str(R.string.delete)) }
-            }
+            DeleteActions(delete = {
+                save(current, "")
+                group = null
+                confirmDelete = false
+            }, cancel = cancelDelete)
         }
         current != null && count != null -> {
             Field(str(R.string.group), name) {
@@ -61,7 +62,7 @@ internal fun GroupsPanel(basket: Basket, save: (previous: String, name: String) 
                 TextButton(onClick = { confirmDelete = true }) {
                     Text(str(R.string.delete_group), color = MaterialTheme.colorScheme.error)
                 }
-                Button(enabled = name.isNotBlank(), onClick = {
+                TextButton(enabled = name.isNotBlank(), onClick = {
                     conflict = basket.groupNameTaken(current, name)
                     if (!conflict) {
                         save(current, name)
@@ -69,7 +70,6 @@ internal fun GroupsPanel(basket: Basket, save: (previous: String, name: String) 
                     }
                 }) { Text(str(R.string.save)) }
             }
-            TextButton(onClick = { group = null }) { Text(str(R.string.back)) }
         }
         counts.isEmpty() -> Text(str(R.string.no_groups))
         else -> {
@@ -92,6 +92,7 @@ internal fun ColumnScope.TransferPanel(
     targets: List<Basket>,
     locale: Locale,
     busy: Boolean,
+    back: () -> Unit,
     submit: (target: String, ids: Set<String>, move: Boolean, failed: () -> Unit) -> Unit
 ) {
     var selected by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
@@ -102,14 +103,9 @@ internal fun ColumnScope.TransferPanel(
     val target = targets.firstOrNull { it.info.id == targetId }
 
     val itemScroll = rememberLazyListState()
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        if (choosingTarget && !busy) {
-            IconButton(onClick = { choosingTarget = false }) {
-                Icon(painterResource(R.drawable.ic_back), str(R.string.back))
-            }
-        }
-        Heading(str(R.string.transfer_title))
-    }
+    val backToItems = { choosingTarget = false }
+    SheetBackHandler(backToItems.takeIf { choosingTarget && !busy })
+    PanelHeading(str(R.string.transfer_title), if (busy) null else if (choosingTarget) backToItems else back)
     if (busy) {
         LinearProgressIndicator(Modifier.fillMaxWidth())
         return
@@ -130,18 +126,17 @@ internal fun ColumnScope.TransferPanel(
             }
         }
         if (error) Text(str(R.string.transfer_error), color = MaterialTheme.colorScheme.error)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             for (move in listOf(true, false)) {
                 TextButton(
                     enabled = target != null,
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
+                    modifier = Modifier.weight(1f, fill = false),
                     onClick = {
                         error = false
                         target?.let { submit(it.info.id, selectedIds, move) { error = true } }
                     }
                 ) {
-                    Text(str(if (move) R.string.move else R.string.copy), textAlign = TextAlign.Center)
+                    Text(str(if (move) R.string.move else R.string.copy), textAlign = if (move) TextAlign.Start else TextAlign.End)
                 }
             }
         }

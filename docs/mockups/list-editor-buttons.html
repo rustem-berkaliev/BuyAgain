@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Buy Again · Кнопки редактора списка</title>
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+    body { margin: 0; background: light-dark(#f4f0ed, #161413); }
+    main { max-width: 860px; margin: auto; padding: 20px; }
+    h1 { margin: 0 0 16px; font-size: 24px; }
+    h2 { margin: 16px 0 8px; font-size: 16px; }
+    .variants { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; }
+    figure { margin: 0; min-width: 0; }
+    figcaption { margin-bottom: 6px; font-size: 14px; }
+    iframe { display: block; width: 100%; height: 385px; border: 0; border-radius: 28px; }
+    iframe.light { color-scheme: light; }
+    iframe.dark { color-scheme: dark; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Кнопки редактора списка</h1>
+    <section>
+      <h2>Светлая тема</h2>
+      <div class="variants">
+        <figure>
+          <figcaption>Сейчас</figcaption>
+          <iframe class="light" title="Светлая тема, текущие кнопки" src="items.html?list-editor=plain&amp;theme=light"></iframe>
+        </figure>
+        <figure>
+          <figcaption>С обводкой</figcaption>
+          <iframe class="light" title="Светлая тема, кнопки с обводкой" src="items.html?list-editor=outline&amp;theme=light"></iframe>
+        </figure>
+      </div>
+    </section>
+    <section>
+      <h2>Тёмная тема</h2>
+      <div class="variants">
+        <figure>
+          <figcaption>Сейчас</figcaption>
+          <iframe class="dark" title="Тёмная тема, текущие кнопки" src="items.html?list-editor=plain&amp;theme=dark"></iframe>
+        </figure>
+        <figure>
+          <figcaption>С обводкой</figcaption>
+          <iframe class="dark" title="Тёмная тема, кнопки с обводкой" src="items.html?list-editor=outline&amp;theme=dark"></iframe>
+        </figure>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

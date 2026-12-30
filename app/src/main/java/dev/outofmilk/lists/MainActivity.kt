@@ -12,6 +12,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.*
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.findViewTreeOnBackPressedDispatcherOwner
 import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.*
@@ -28,7 +29,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource as str
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.dismiss
@@ -97,7 +100,7 @@ class MainActivity : ComponentActivity() {
 
 internal val LightHeaderColor = Color(0xff793538)
 
-private enum class Panel { LISTS, MENU, NEW, EDIT, IMPORT, LANGUAGE, THEME, ABOUT, GROUPS, TRANSFER }
+private enum class Panel { LISTS, MENU, NEW, EDIT, IMPORT, EXPORT, LANGUAGE, THEME, ABOUT, GROUPS, TRANSFER }
 
 @Composable
 internal fun Shopping(
@@ -146,6 +149,7 @@ internal fun Shopping(
         val id = exportId
         exportId = null
         if (uri != null && id != null) scope.launch {
+            panel = null
             try {
                 val basket = model.latest(model.lists.first { it.isNotEmpty() }.first { it.info.id == id })
                 withContext(Dispatchers.IO) {
@@ -217,152 +221,170 @@ internal fun Shopping(
         Panel.MENU -> str(R.string.menu)
         else -> null
     }
-    key(activePanel) {
-        Sheet(
-            close = { panel = null },
-            title = panelTitle,
-            scroll = activePanel != Panel.TRANSFER,
-            dismissible = !transferring
-        ) {
-            when (activePanel) {
-                Panel.LISTS -> {
-                    Row(
-                        Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    val parentPanel = when (activePanel) {
+        Panel.NEW, Panel.EDIT, Panel.IMPORT -> Panel.LISTS
+        Panel.GROUPS, Panel.TRANSFER, Panel.EXPORT, Panel.LANGUAGE, Panel.THEME, Panel.ABOUT -> Panel.MENU
+        Panel.LISTS, Panel.MENU -> null
+    }
+    val back: (() -> Unit)? = parentPanel?.let { parent ->
+        {
+            if (activePanel == Panel.IMPORT) preview = null
+            panel = parent
+        }
+    }
+    Sheet(
+        back = if (transferring) ({}) else back,
+        contentKey = activePanel,
+        close = {
+            if (activePanel == Panel.IMPORT) preview = null
+            panel = null
+        },
+        title = panelTitle,
+        scroll = activePanel != Panel.TRANSFER,
+        dismissible = !transferring
+    ) {
+        when (activePanel) {
+            Panel.LISTS -> {
+                Row(
+                    Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    ListPanelAction(
+                        str(R.string.import_action), R.drawable.ic_import,
+                        Modifier.weight(1f).fillMaxHeight()
                     ) {
-                        ListPanelAction(
-                            str(R.string.import_action), R.drawable.ic_import,
-                            Modifier.weight(1f).fillMaxHeight()
-                        ) {
-                            panel = null
-                            open.launch(arrayOf("*/*"))
-                        }
-                        ListPanelAction(
-                            str(R.string.create_action), R.drawable.ic_add,
-                            Modifier.weight(1f).fillMaxHeight()
-                        ) { panel = Panel.NEW }
+                        open.launch(arrayOf("*/*"))
                     }
-                    HorizontalDivider()
-                    lists.forEach { list ->
-                        val checked = list.items.count { it.done }
-                        val active = list.info.id == info.id
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.weight(1f)) {
-                                Choice(
-                                    list.info.name,
-                                    selected = active,
-                                    icon = list.info.icon,
-                                    supporting = str(R.string.list_counts, str(R.string.buy), list.items.size - checked,
-                                        str(R.string.checked), checked, str(R.string.total_count, list.items.size))
-                                ) { select(list.info.id) }
-                            }
-                            IconButton({
-                                editId = list.info.id
-                                panel = Panel.EDIT
-                            }) { Icon(painterResource(R.drawable.ic_edit), str(R.string.edit_named_list, list.info.name)) }
+                    ListPanelAction(
+                        str(R.string.create_action), R.drawable.ic_add,
+                        Modifier.weight(1f).fillMaxHeight()
+                    ) { panel = Panel.NEW }
+                }
+                HorizontalDivider()
+                lists.forEach { list ->
+                    val checked = list.items.count { it.done }
+                    val active = list.info.id == info.id
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) {
+                            Choice(
+                                list.info.name,
+                                selected = active,
+                                icon = list.info.icon,
+                                supporting = str(R.string.list_counts, str(R.string.buy), list.items.size - checked,
+                                    str(R.string.checked), checked, str(R.string.total_count, list.items.size))
+                            ) { select(list.info.id) }
                         }
+                        IconButton({
+                            editId = list.info.id
+                            panel = Panel.EDIT
+                        }) { Icon(painterResource(R.drawable.ic_edit), str(R.string.edit_named_list, list.info.name)) }
                     }
                 }
-                Panel.MENU -> {
-                    MenuGroup(str(R.string.menu_files), showDivider = false)
-                    MenuAction(str(R.string.copy_buy_items)) {
-                        val clipboard = context.getSystemService(ClipboardManager::class.java)
-                        clipboard.setPrimaryClip(ClipData.newPlainText(info.name, model.latest(current).buyText(locale)))
-                        if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, R.string.copied, Toast.LENGTH_SHORT).show()
-                        panel = null
-                    }
-                    MenuAction(str(R.string.save_full_list)) {
-                        exportId = info.id
-                        panel = null
-                        save.launch(current.exportFileName())
-                    }
+            }
+            Panel.MENU -> {
+                MenuGroup(str(R.string.menu_files), showDivider = false)
+                MenuAction(str(R.string.copy_buy_items)) {
+                    val clipboard = context.getSystemService(ClipboardManager::class.java)
+                    clipboard.setPrimaryClip(ClipData.newPlainText(info.name, model.latest(current).buyText(locale)))
+                    if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, R.string.copied, Toast.LENGTH_SHORT).show()
+                    panel = null
+                }
+                MenuAction(str(R.string.save_full_list)) { panel = Panel.EXPORT }
 
-                    MenuGroup(str(R.string.menu_items))
-                    MenuAction(str(R.string.transfer_items)) { panel = Panel.TRANSFER }
-                    MenuAction(str(R.string.edit_groups)) { panel = Panel.GROUPS }
+                MenuGroup(str(R.string.menu_items))
+                MenuAction(str(R.string.transfer_items)) { panel = Panel.TRANSFER }
+                MenuAction(str(R.string.edit_groups)) { panel = Panel.GROUPS }
 
-                    MenuGroup(str(R.string.menu_app))
-                    MenuAction(str(R.string.language)) { panel = Panel.LANGUAGE }
-                    MenuAction(str(R.string.theme)) { panel = Panel.THEME }
-                    MenuAction(str(R.string.about)) { panel = Panel.ABOUT }
-                }
-                Panel.GROUPS -> GroupsPanel(model.latest(current)) { previous, name ->
-                    model.change(current) { it.changeGroup(previous, name) }
-                }
-                Panel.TRANSFER -> TransferPanel(
-                    current, lists.filter { it.info.id != info.id }, locale, transferring
-                ) { target, items, move, finished ->
-                    model.transfer(info.id, target, items, move, locale) { success ->
-                        if (success) {
-                            panel = null
-                            Toast.makeText(context, if (move) R.string.items_moved else R.string.copied, Toast.LENGTH_SHORT).show()
-                        } else {
-                            finished()
-                        }
+                MenuGroup(str(R.string.menu_app))
+                MenuAction(str(R.string.language)) { panel = Panel.LANGUAGE }
+                MenuAction(str(R.string.theme)) { panel = Panel.THEME }
+                MenuAction(str(R.string.about)) { panel = Panel.ABOUT }
+            }
+            Panel.GROUPS -> GroupsPanel(model.latest(current), requireNotNull(back)) { previous, name ->
+                model.change(current) { it.changeGroup(previous, name) }
+            }
+            Panel.TRANSFER -> TransferPanel(
+                current, lists.filter { it.info.id != info.id }, locale, transferring, requireNotNull(back)
+            ) { target, items, move, finished ->
+                model.transfer(info.id, target, items, move, locale) { success ->
+                    if (success) {
+                        panel = null
+                        Toast.makeText(context, if (move) R.string.items_moved else R.string.copied, Toast.LENGTH_SHORT).show()
+                    } else {
+                        finished()
                     }
                 }
-                Panel.NEW, Panel.EDIT -> {
-                    val editing = lists.find { it.info.id == editId }.takeIf { activePanel == Panel.EDIT }
-                    ListForm(editing, delete = {
-                        if (editing != null) {
-                            model.delete(editing)
-                            if (editing.info.id == info.id) {
-                                select(lists.firstOrNull { it.info.id != info.id }?.info?.id.orEmpty())
-                            } else {
-                                panel = Panel.LISTS
-                            }
-                        }
-                    }) { name, icon ->
-                        if (editing == null) {
-                            val newList = ShoppingList(name = name, icon = icon)
-                            model.save(Basket(newList))
-                            select(newList.id)
+            }
+            Panel.NEW, Panel.EDIT -> {
+                val editing = lists.find { it.info.id == editId }.takeIf { activePanel == Panel.EDIT }
+                ListForm(editing, requireNotNull(back), delete = {
+                    if (editing != null) {
+                        model.delete(editing)
+                        if (editing.info.id == info.id) {
+                            select(lists.firstOrNull { it.info.id != info.id }?.info?.id.orEmpty())
                         } else {
-                            model.change(editing, reversible = false) { it.copy(info = it.info.copy(name = name, icon = icon)) }
                             panel = Panel.LISTS
                         }
                     }
-                }
-                Panel.IMPORT -> preview?.let { source ->
-                    val checked = source.items.count { it.done }
-                    Heading(str(R.string.load))
-                    Text(source.info.name, style = MaterialTheme.typography.titleMedium)
-                    Text(str(R.string.import_counts, str(R.string.buy), source.items.size - checked, str(R.string.checked), checked))
-                    Button(onClick = {
-                        model.save(source)
-                        preview = null
-                        select(source.info.id)
-                    }) { Text(str(R.string.confirm_import)) }
-                }
-                Panel.LANGUAGE -> {
-                    Heading(str(R.string.language))
-                    AppLanguage.entries.forEach { option ->
-                        Choice(str(option.label), selected = option == language) {
-                            panel = null
-                            if (option != language) setLanguage(option)
-                        }
+                }) { name, icon ->
+                    if (editing == null) {
+                        val newList = ShoppingList(name = name, icon = icon)
+                        model.save(Basket(newList))
+                        select(newList.id)
+                    } else {
+                        model.change(editing, reversible = false) { it.copy(info = it.info.copy(name = name, icon = icon)) }
+                        panel = Panel.LISTS
                     }
                 }
-                Panel.THEME -> {
-                    Heading(str(R.string.theme))
-                    AppTheme.entries.forEach { option ->
-                        Choice(str(option.label), selected = option == theme) { setTheme(option) }
+            }
+            Panel.IMPORT -> preview?.let { source ->
+                val checked = source.items.count { it.done }
+                PanelHeading(str(R.string.load), back)
+                Text(source.info.name, style = MaterialTheme.typography.titleMedium)
+                Text(str(R.string.import_counts, str(R.string.buy), source.items.size - checked, str(R.string.checked), checked))
+                FileActions(requireNotNull(back)) {
+                    model.save(source)
+                    preview = null
+                    select(source.info.id)
+                }
+            }
+            Panel.EXPORT -> {
+                PanelHeading(str(R.string.save_full_list), back)
+                Text(info.name, style = MaterialTheme.typography.titleMedium)
+                Text(current.exportFileName(), style = MaterialTheme.typography.bodyMedium)
+                FileActions(requireNotNull(back)) {
+                    exportId = info.id
+                    save.launch(current.exportFileName())
+                }
+            }
+            Panel.LANGUAGE -> {
+                PanelHeading(str(R.string.language), back)
+                AppLanguage.entries.forEach { option ->
+                    Choice(str(option.label), selected = option == language) {
+                        panel = null
+                        if (option != language) setLanguage(option)
                     }
                 }
-                Panel.ABOUT -> {
-                    Heading(str(R.string.about_version, str(R.string.app_name), version))
-                    Text(str(R.string.about_description))
-                    val url = str(R.string.about_repository)
-                    val linkStyle = SpanStyle(
-                        color = MaterialTheme.colorScheme.primary,
-                        textDecoration = TextDecoration.Underline
-                    )
-                    Text(buildAnnotatedString {
-                        withLink(LinkAnnotation.Url(url, TextLinkStyles(style = linkStyle))) {
-                            append(url)
-                        }
-                    })
+            }
+            Panel.THEME -> {
+                PanelHeading(str(R.string.theme), back)
+                AppTheme.entries.forEach { option ->
+                    Choice(str(option.label), selected = option == theme) { setTheme(option) }
                 }
+            }
+            Panel.ABOUT -> {
+                PanelHeading(str(R.string.about_version, str(R.string.app_name), version), back)
+                Text(str(R.string.about_description))
+                val url = str(R.string.about_repository)
+                val linkStyle = SpanStyle(
+                    color = MaterialTheme.colorScheme.primary,
+                    textDecoration = TextDecoration.Underline
+                )
+                Text(buildAnnotatedString {
+                    withLink(LinkAnnotation.Url(url, TextLinkStyles(style = linkStyle))) {
+                        append(url)
+                    }
+                })
             }
         }
     }
@@ -370,22 +392,23 @@ internal fun Shopping(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ListForm(editing: Basket?, delete: () -> Unit, save: (String, ListIcon) -> Unit) {
+private fun ListForm(editing: Basket?, back: () -> Unit, delete: () -> Unit, save: (String, ListIcon) -> Unit) {
     val info = editing?.info
     var name by rememberSaveable { mutableStateOf(info?.name.orEmpty()) }
     var icon by rememberSaveable { mutableStateOf(info?.icon ?: ListIcon.GENERAL) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val deleteColors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
     if (editing != null && confirmDelete) {
-        Heading(str(R.string.remove_list) + "?")
-        Text(editing.info.name + " · " + editing.items.size)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = delete, colors = deleteColors) { Text(str(R.string.delete)) }
-            TextButton(onClick = { confirmDelete = false }) { Text(str(R.string.cancel)) }
-        }
+        val cancel = { confirmDelete = false }
+        SheetBackHandler(cancel)
+        PanelHeading(str(R.string.remove_list) + "?", cancel)
+        Text(editing.info.name, style = MaterialTheme.typography.titleMedium)
+        val count = editing.items.size
+        Text(pluralStringResource(R.plurals.delete_list_items, count, count))
+        DeleteActions(delete, cancel)
         return
     }
-    Heading(str(if (info != null) R.string.edit_list else R.string.newlist))
+    PanelHeading(str(if (info != null) R.string.edit_list else R.string.newlist), back)
     Field(str(R.string.name), name) { name = it }
     Text(str(R.string.icon_title), style = MaterialTheme.typography.labelLarge)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -441,8 +464,10 @@ private fun MenuGroup(label: String, showDivider: Boolean = true) {
 fun Sheet(
     close: () -> Unit,
     title: String? = null,
+    back: (() -> Unit)? = null,
     scroll: Boolean = true,
     dismissible: Boolean = true,
+    contentKey: Any? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val dark = LocalDarkTheme.current
@@ -460,20 +485,62 @@ fun Sheet(
             isAppearanceLightNavigationBars = !dark
         )
     ) {
+        SheetBackHandler(back)
         val pane = if (title == null) Modifier else Modifier.semantics { paneTitle = title }
-        val scrollModifier = if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier
-        Column(
-            pane.fillMaxWidth().then(scrollModifier).padding(
-                start = 20.dp, end = 20.dp, top = if (title == null) 20.dp else 0.dp, bottom = 20.dp
-            ),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            content = content
-        )
+        key(contentKey) {
+            val scrollModifier = if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier
+            Column(
+                pane.fillMaxWidth().then(scrollModifier).padding(
+                    start = 20.dp, end = 20.dp, top = if (title == null) 20.dp else 0.dp, bottom = 20.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                content = content
+            )
+        }
     }
 }
 
 @Composable
 fun Heading(text: String) = Text(text, style = MaterialTheme.typography.titleLarge)
+
+@Composable
+internal fun SheetBackHandler(back: (() -> Unit)?) {
+    // The modal sheet has its own window and dispatcher.
+    val owner = LocalView.current.findViewTreeOnBackPressedDispatcherOwner() ?: return
+    CompositionLocalProvider(LocalOnBackPressedDispatcherOwner provides owner) {
+        BackHandler(enabled = back != null) { back?.invoke() }
+    }
+}
+
+@Composable
+internal fun PanelHeading(text: String, back: (() -> Unit)?) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (back != null) {
+            OutlinedIconButton(onClick = back) {
+                Icon(painterResource(R.drawable.ic_back), str(R.string.back))
+            }
+        }
+        Heading(text)
+    }
+}
+
+@Composable
+internal fun DeleteActions(delete: () -> Unit, cancel: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        TextButton(onClick = delete, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+            Text(str(R.string.delete))
+        }
+        TextButton(onClick = cancel) { Text(str(R.string.cancel)) }
+    }
+}
+
+@Composable
+private fun FileActions(cancel: () -> Unit, save: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        TextButton(onClick = cancel) { Text(str(R.string.cancel)) }
+        TextButton(onClick = save) { Text(str(R.string.save)) }
+    }
+}
 
 @Composable
 private fun MenuAction(label: String, click: () -> Unit) {

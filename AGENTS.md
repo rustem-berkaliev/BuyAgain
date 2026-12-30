@@ -35,9 +35,9 @@
 ./gradlew --offline :app:clean :app:assembleDebug :app:testDebugUnitTest
 ```
 
-Debug APK создаётся в `app/build/outputs/apk/debug/app-debug.apk`. Для установки на один подключённый USB-телефон выбери конфигурацию app и Run в Android Studio. Проверенные команды терминала при наличии adb в PATH
+Debug APK создаётся в `app/build/outputs/apk/debug/` с именем `app-debug_v<версия>.apk`. Для установки на один подключённый USB-телефон выбери конфигурацию app и Run в Android Studio. При установке через терминал укажи имя файла своей сборки.
 
 ```bash
-adb -d install --no-streaming -r app/build/outputs/apk/debug/app-debug.apk
+adb -d install --no-streaming -r app/build/outputs/apk/debug/app-debug_v0.5.45.apk
 adb -d shell am start -W -n dev.buyagain.lists/dev.outofmilk.lists.MainActivity
 ```

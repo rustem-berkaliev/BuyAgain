@@ -16,6 +16,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
+import androidx.test.espresso.Espresso.pressBack
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.cancel
@@ -87,7 +88,11 @@ class ShoppingTest {
         compose.onNodeWithContentDescription(english.getString(R.string.edit_named_list, second.name)).performClick()
         compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextReplacement("Draft")
         compose.onNodeWithText(english.getString(R.string.delete)).performClick()
-        compose.onNodeWithText("${second.name} · 1").assertIsDisplayed()
+        compose.onNodeWithText(second.name).assertIsDisplayed()
+        compose.onNodeWithText(english.resources.getQuantityString(R.plurals.delete_list_items, 1, 1)).assertIsDisplayed()
+        pressBack()
+        compose.onNode(hasText("Draft") and hasSetTextAction()).assertIsDisplayed()
+        compose.onNodeWithText(english.getString(R.string.delete)).performClick()
         compose.onNodeWithText(english.getString(R.string.cancel)).performClick()
         compose.onNode(hasText("Draft") and hasSetTextAction()).assertIsDisplayed()
         compose.onNodeWithText(english.getString(R.string.delete)).performClick()
@@ -96,6 +101,25 @@ class ShoppingTest {
         compose.runOnIdle {
             assertEquals(first.id, preferences.getString("lastListId", null))
         }
+    }
+
+    @Test fun backArrowAndAndroidBackReturnThroughTransferSteps() {
+        start()
+        compose.onNodeWithContentDescription(english.getString(R.string.menu)).performClick()
+        val openTransfer = compose.onNodeWithText(english.getString(R.string.transfer_items))
+        openTransfer.performClick()
+        compose.onNode(hasText(tea.name) and hasAnyAncestor(isDialog())).performClick()
+        val next = compose.onNodeWithText(english.getString(R.string.next))
+        val back = compose.onNodeWithContentDescription(english.getString(R.string.back))
+        next.performClick()
+        pressBack()
+        next.assertIsEnabled().performClick()
+        back.performClick()
+        next.assertIsEnabled()
+        pressBack()
+        openTransfer.assertIsDisplayed()
+        pressBack()
+        compose.waitUntilDoesNotExist(isDialog())
     }
 
     @Test fun switchingListsClearsSearchBothWaysAndRestoresSelectionAndIcon() {

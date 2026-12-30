@@ -35,7 +35,7 @@ Buy Again — Android приложение для составления спи�
 ./gradlew :app:assembleDebug :app:testDebugUnitTest
 ```
 
-Готовый APK находится в `app/build/outputs/apk/debug/app-debug.apk`. Для установки на подключённое устройство можно запустить конфигурацию `app` в Android Studio.
+Готовый APK находится в `app/build/outputs/apk/debug/` и называется `app-debug_v<версия>.apk`. Для установки на подключённое устройство можно запустить конфигурацию `app` в Android Studio.
 
 ## Документация
 
