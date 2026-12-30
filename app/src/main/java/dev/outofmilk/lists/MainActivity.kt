@@ -350,7 +350,7 @@ internal fun Shopping(
                     }
                 }
                 Panel.ABOUT -> {
-                    Heading(str(R.string.about_version, version))
+                    Heading(str(R.string.about_version, str(R.string.app_name), version))
                     Text(str(R.string.about_description))
                     val url = str(R.string.about_repository)
                     val linkStyle = SpanStyle(

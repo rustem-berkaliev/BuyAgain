@@ -63,7 +63,7 @@ android {
     namespace = "dev.outofmilk.lists"
     compileSdk = 37
     defaultConfig {
-        applicationId = "dev.outofmilk.lists"
+        applicationId = "dev.buyagain.lists"
         minSdk = 26
         targetSdk = 37
         versionCode = 1

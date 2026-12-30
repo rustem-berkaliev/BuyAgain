@@ -1,4 +1,4 @@
-# OutOfMilk — инструкции для работы в проекте
+# BuyAgain — инструкции для работы в проекте
 
 Проектируем Android-приложение для списков покупок. Пользователь составляет список заранее или прямо в магазине просматривает ранее отмеченные товары и выбирает, что купить снова. Второй сценарий определяет устройство главного экрана.
 
@@ -39,5 +39,5 @@ Debug APK создаётся в `app/build/outputs/apk/debug/app-debug.apk`. Д�
 
 ```bash
 adb -d install --no-streaming -r app/build/outputs/apk/debug/app-debug.apk
-adb -d shell am start -W -n dev.outofmilk.lists/.MainActivity
+adb -d shell am start -W -n dev.buyagain.lists/dev.outofmilk.lists.MainActivity
 ```

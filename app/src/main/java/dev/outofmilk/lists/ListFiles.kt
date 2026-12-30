@@ -16,7 +16,7 @@ fun Basket.exportFileName(): String {
     val slug = info.name.lowercase(Locale.ROOT)
         .replace(Regex("[^\\p{L}\\p{N}]+"), "-").trim('-').take(80).trimEnd('-')
         .ifEmpty { "list" }
-    return "outofmilk.$slug.json"
+    return "buyagain.$slug.json"
 }
 
 fun Basket.exportJson(): String = json.toJson(JsonObject().apply {

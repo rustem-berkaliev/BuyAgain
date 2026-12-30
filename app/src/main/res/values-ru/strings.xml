@@ -49,7 +49,7 @@
     <string name="edit_named_list">Редактировать список %1$s</string>
     <string name="load">Импортировать список</string>
     <string name="confirm_import">Импортировать</string>
-    <string name="import_error">Не удалось импортировать файл. Выберите JSON OutOfMilk или CSV старого Out of Milk в UTF-8.</string>
+    <string name="import_error">Не удалось импортировать файл. Выберите совместимый JSON или CSV старого Out of Milk в UTF-8.</string>
     <string name="export_error">Не удалось сохранить список.</string>
     <string name="menu_items">Товары и группы</string>
     <string name="transfer_items">Переместить / скопировать товары</string>

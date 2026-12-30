@@ -171,7 +171,7 @@ class ListsModel(private val repo: Repository) : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                android.util.Log.e("OutOfMilk", "Item transfer failed", e)
+                android.util.Log.e("BuyAgain", "Item transfer failed", e)
                 false
             } finally {
                 _transferring.value = false

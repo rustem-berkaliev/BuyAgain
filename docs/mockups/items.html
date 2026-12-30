@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>OutOfMilk · Prisma</title>
+<title>Buy Again · Prisma</title>
 <style>
 :root{color-scheme:light dark}
 body{margin:0;background:light-dark(#f4f0ed,#161413);display:grid;min-height:100dvh;place-items:center}
@@ -647,7 +647,7 @@ function saveFile(){
  const link=document.createElement('a')
  link.href=URL.createObjectURL(new Blob([JSON.stringify(file,null,2)],{type:'application/json'}))
  const slug=l.name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'') || 'list'
- link.download='outofmilk.'+slug+'.json'
+ link.download='buyagain.'+slug+'.json'
  link.click()
  setTimeout(()=>URL.revokeObjectURL(link.href),1000)
  close()
@@ -897,7 +897,7 @@ q('.more').onclick=()=>{
    document.documentElement.style.colorScheme=value==='system'?'light dark':value
  }))
  btn(sheet,null,tr('О приложении','About'),()=>{
- open('OutOfMilk v.0.4.x')
+ open('Buy Again v.0.4.x')
  el(sheet,'p','setting','Pet-проект - "Список покупок"')
  const url='https://github.com/rustem-berkaliev/OutOfMilk'
  el(sheet,'a','setting',url).href=url

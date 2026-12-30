@@ -1,4 +1,5 @@
 <resources>
+    <string name="app_name" translatable="false">Buy Again</string>
     <string name="shopping">Shopping</string>
     <string name="buy">To buy</string>
     <string name="checked">Checked</string>
@@ -51,7 +52,7 @@
     <string name="load">Import list</string>
     <string name="confirm_import">Import</string>
     <string name="import_counts" translatable="false">%1$s %2$d · %3$s %4$d</string>
-    <string name="import_error">Could not import the file. Choose an OutOfMilk JSON or legacy CSV file in UTF-8.</string>
+    <string name="import_error">Could not import the file. Choose a compatible JSON or legacy CSV file in UTF-8.</string>
     <string name="export_error">Could not save the list.</string>
     <string name="menu_items">Items and groups</string>
     <string name="transfer_items">Move / copy items</string>
@@ -71,7 +72,7 @@
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
     <string name="about">About</string>
-    <string name="about_version" translatable="false">OutOfMilk v.%1$s</string>
+    <string name="about_version" translatable="false">%1$s v.%2$s</string>
     <string name="about_description" translatable="false">Pet-проект - \"Список покупок\"</string>
     <string name="about_repository" translatable="false">https://github.com/rustem-berkaliev/OutOfMilk</string>
     <string name="confirm_delete_group">Delete “%1$s”? Items will become ungrouped.</string>

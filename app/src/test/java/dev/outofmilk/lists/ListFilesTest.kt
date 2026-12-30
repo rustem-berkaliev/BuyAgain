@@ -15,7 +15,7 @@ class ListFilesTest {
         val source = Basket(info, items)
         val restored = parseListImport(("\uFEFF" + source.exportJson()).reader(), "Fallback", source.exportFileName())
 
-        assertEquals("outofmilk.prisma.json", source.exportFileName())
+        assertEquals("buyagain.prisma.json", source.exportFileName())
         assertNotEquals(info.id, restored.info.id)
         assertEquals(info, restored.info.copy(id = info.id))
         assertEquals(items.size, restored.items.map { it.id }.toSet().size)
