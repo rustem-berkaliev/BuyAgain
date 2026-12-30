@@ -97,7 +97,7 @@ class MainActivity : ComponentActivity() {
 
 internal val LightHeaderColor = Color(0xff793538)
 
-private enum class Panel { LISTS, MENU, NEW, EDIT, DELETE, IMPORT, LANGUAGE, THEME, ABOUT, GROUPS, TRANSFER }
+private enum class Panel { LISTS, MENU, NEW, EDIT, IMPORT, LANGUAGE, THEME, ABOUT, GROUPS, TRANSFER }
 
 @Composable
 internal fun Shopping(
@@ -281,11 +281,6 @@ internal fun Shopping(
                     MenuAction(str(R.string.transfer_items)) { panel = Panel.TRANSFER }
                     MenuAction(str(R.string.edit_groups)) { panel = Panel.GROUPS }
 
-                    MenuGroup(str(R.string.menu_delete))
-                    MenuAction(str(R.string.remove_list), labelColor = MaterialTheme.colorScheme.error) {
-                        panel = Panel.DELETE
-                    }
-
                     MenuGroup(str(R.string.menu_app))
                     MenuAction(str(R.string.language)) { panel = Panel.LANGUAGE }
                     MenuAction(str(R.string.theme)) { panel = Panel.THEME }
@@ -306,18 +301,18 @@ internal fun Shopping(
                         }
                     }
                 }
-                Panel.DELETE -> {
-                    Heading(str(R.string.remove_list) + "?")
-                    Text(info.name + " · " + current.items.size)
-                    Choice(str(R.string.delete)) {
-                        model.delete(current)
-                        select(lists.firstOrNull { it.info.id != info.id }?.info?.id.orEmpty())
-                    }
-                    Choice(str(R.string.cancel)) { panel = null }
-                }
                 Panel.NEW, Panel.EDIT -> {
                     val editing = lists.find { it.info.id == editId }.takeIf { activePanel == Panel.EDIT }
-                    ListForm(editing?.info) { name, icon ->
+                    ListForm(editing, delete = {
+                        if (editing != null) {
+                            model.delete(editing)
+                            if (editing.info.id == info.id) {
+                                select(lists.firstOrNull { it.info.id != info.id }?.info?.id.orEmpty())
+                            } else {
+                                panel = Panel.LISTS
+                            }
+                        }
+                    }) { name, icon ->
                         if (editing == null) {
                             val newList = ShoppingList(name = name, icon = icon)
                             model.save(Basket(newList))
@@ -375,9 +370,21 @@ internal fun Shopping(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ColumnScope.ListForm(info: ShoppingList?, save: (String, ListIcon) -> Unit) {
+private fun ListForm(editing: Basket?, delete: () -> Unit, save: (String, ListIcon) -> Unit) {
+    val info = editing?.info
     var name by rememberSaveable { mutableStateOf(info?.name.orEmpty()) }
     var icon by rememberSaveable { mutableStateOf(info?.icon ?: ListIcon.GENERAL) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    val deleteColors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+    if (editing != null && confirmDelete) {
+        Heading(str(R.string.remove_list) + "?")
+        Text(editing.info.name + " · " + editing.items.size)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(onClick = delete, colors = deleteColors) { Text(str(R.string.delete)) }
+            TextButton(onClick = { confirmDelete = false }) { Text(str(R.string.cancel)) }
+        }
+        return
+    }
     Heading(str(if (info != null) R.string.edit_list else R.string.newlist))
     Field(str(R.string.name), name) { name = it }
     Text(str(R.string.icon_title), style = MaterialTheme.typography.labelLarge)
@@ -391,11 +398,14 @@ private fun ColumnScope.ListForm(info: ShoppingList?, save: (String, ListIcon) -
             )
         }
     }
-    Button(
-        enabled = name.isNotBlank(),
-        onClick = { save(name.trim(), icon) },
-        modifier = if (info == null) Modifier else Modifier.align(Alignment.End)
-    ) { Text(str(R.string.save)) }
+    if (editing == null) {
+        Button(enabled = name.isNotBlank(), onClick = { save(name.trim(), icon) }) { Text(str(R.string.save)) }
+    } else {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(onClick = { confirmDelete = true }, colors = deleteColors) { Text(str(R.string.delete)) }
+            TextButton(enabled = name.isNotBlank(), onClick = { save(name.trim(), icon) }) { Text(str(R.string.save)) }
+        }
+    }
 }
 
 @Composable
@@ -466,8 +476,8 @@ fun Sheet(
 fun Heading(text: String) = Text(text, style = MaterialTheme.typography.titleLarge)
 
 @Composable
-private fun MenuAction(label: String, labelColor: Color = LocalContentColor.current, click: () -> Unit) {
-    Choice(label, labelColor = labelColor, startPadding = 30.dp, click = click)
+private fun MenuAction(label: String, click: () -> Unit) {
+    Choice(label, startPadding = 30.dp, click = click)
 }
 
 @Composable

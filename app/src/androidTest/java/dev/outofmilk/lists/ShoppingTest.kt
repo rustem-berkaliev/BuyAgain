@@ -81,6 +81,23 @@ class ShoppingTest {
         compose.waitUntilDoesNotExist(isDialog())
     }
 
+    @Test fun deletingFromListEditorTargetsTheEditedListAndCancelKeepsTheDraft() {
+        start()
+        compose.onNodeWithText(first.name).performClick()
+        compose.onNodeWithContentDescription(english.getString(R.string.edit_named_list, second.name)).performClick()
+        compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextReplacement("Draft")
+        compose.onNodeWithText(english.getString(R.string.delete)).performClick()
+        compose.onNodeWithText("${second.name} · 1").assertIsDisplayed()
+        compose.onNodeWithText(english.getString(R.string.cancel)).performClick()
+        compose.onNode(hasText("Draft") and hasSetTextAction()).assertIsDisplayed()
+        compose.onNodeWithText(english.getString(R.string.delete)).performClick()
+        compose.onNodeWithText(english.getString(R.string.delete)).performClick()
+        compose.waitUntil { model.lists.value.map { it.info.id } == listOf(first.id) }
+        compose.runOnIdle {
+            assertEquals(first.id, preferences.getString("lastListId", null))
+        }
+    }
+
     @Test fun switchingListsClearsSearchBothWaysAndRestoresSelectionAndIcon() {
         val restoration = start()
         compose.onNode(hasSetTextAction()).performTextInput("Tea")

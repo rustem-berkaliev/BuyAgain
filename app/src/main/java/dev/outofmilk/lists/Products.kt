@@ -543,7 +543,7 @@ private fun Editor(item: Item, existing: Boolean, groups: List<String>, close: (
                         Text(str(R.string.remove))
                     }
                 } else Spacer(Modifier.weight(1f))
-                Button(enabled = name.isNotBlank(), onClick = {
+                TextButton(enabled = name.isNotBlank(), onClick = {
                     save(item.copy(name = name.trim(), note = note.trim(),
                         group = groups.find { it.key() == group.key() } ?: group.trim()))
                 }) { Text(str(R.string.save)) }

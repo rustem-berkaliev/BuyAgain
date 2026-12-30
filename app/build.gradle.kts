@@ -12,7 +12,7 @@ plugins {
     id("com.google.devtools.ksp") version "2.3.6"
 }
 
-val versionSeries = "0.3"
+val versionSeries = "0.4"
 
 @DisableCachingByDefault(because = "Allocates a local build number when packaging the app")
 abstract class WriteBuildNumber : DefaultTask() {

@@ -77,7 +77,12 @@ body{margin:0;background:light-dark(#f4f0ed,#161413);display:grid;min-height:100
 #prisma .sheet button:disabled{opacity:.54;cursor:default}
 #prisma .sheet .edit-actions button{width:auto}
 #prisma .edit-actions{justify-content:space-between}
-#prisma .edit-actions .sel{margin-left:auto}
+#prisma .sheet .text-action{width:auto;color:var(--accent);font-size:.875rem;font-weight:500}
+#prisma .sheet .text-action.danger{color:light-dark(#ba272b,#ff9994)}
+#prisma .edit-actions .save-action,#prisma .sheet .next-action{margin-left:auto}
+#prisma .sheet .transfer-actions{gap:8px}
+#prisma .sheet .transfer-actions button{flex:1;justify-content:center;text-align:center;padding:8px 4px}
+#prisma .sheet .sheet-back+strong{padding-left:0}
 #prisma .rows .section{z-index:1}
 #prisma .rows{overscroll-behavior:contain}
 
@@ -101,7 +106,6 @@ body{margin:0;background:light-dark(#f4f0ed,#161413);display:grid;min-height:100
 #prisma .menu-group{color:var(--accent);font-size:14px;font-weight:600;line-height:20px;margin:9px 0 0;padding:13px 12px 2px;border-top:1px solid light-dark(#e8d9d6,#58484e)}
 #prisma .menu-group:first-child{border-top:0;margin-top:0;padding-top:2px}
 #prisma .menu-group~button{padding-left:28px}
-#prisma .sheet .save-list{width:auto;margin-left:auto}
 #prisma .shopping-scroll{position:relative;display:flex;flex-direction:column;min-height:0}
 #prisma .rows{scrollbar-width:none}
 #prisma .toast{touch-action:pan-y}
@@ -109,8 +113,8 @@ body{margin:0;background:light-dark(#f4f0ed,#161413);display:grid;min-height:100
 #prisma .scroll-thumb::before{content:"";position:absolute;inset:0 5px 0 auto;width:4px;border-radius:4px;background:light-dark(#716761,#ada29b);opacity:.64;transition:opacity .12s}
 #prisma .scroll-thumb.held{cursor:grabbing}
 #prisma .scroll-thumb.held::before{opacity:.85}
-#prisma .transfer-scroll{position:relative}
-#prisma .transfer-options{overflow:auto;max-height:42dvh;scrollbar-width:none}
+#prisma .transfer-scroll{position:relative;border-radius:12px;overflow:hidden;background:light-dark(#f6e8e4,#4b3a40);box-shadow:inset 0 0 0 1px light-dark(#ddcbc6,#6b555c)}
+#prisma .transfer-options{overflow:auto;max-height:42dvh;scrollbar-width:none;padding:4px 4px 4px 0}
 #prisma .transfer-options label{display:flex;align-items:center;gap:12px;min-height:48px;padding:4px 12px}
 #prisma .transfer-options input{flex:none;width:20px;height:20px;accent-color:var(--accent)}
 #prisma .transfer-options span{min-width:0;overflow-wrap:anywhere}
@@ -230,7 +234,7 @@ function el(parent,tag,cls='',text=''){let e=document.createElement(tag);e.class
 
 function icon(p,name){
  const paths={sort:'M3 5H21M3 11H15M3 17H9 M19 10V21M15 17L19 21L23 17',pencil:'M4 16L16 4Q18 2 20 4Q22 6 20 8L8 20L3 21Z M14 6L18 10',square:'M3 3H21V21H3Z',checked:'M3 3H21V21H3Z M6 12L10 16L18 8',x:'M5 5L19 19M5 19L19 5',check:'M3 12L9 18L21 5',
-   importFile:'M12 3V15M7 10L12 15L17 10M4 16V21H20V16',plus:'M12 5V19M5 12H19',
+   importFile:'M12 3V15M7 10L12 15L17 10M4 16V21H20V16',plus:'M12 5V19M5 12H19',back:'M19 12H5M12 5L5 12L12 19',
    GENERAL:'M8 6H20 M8 12H20 M8 18H20 M4 6H4.1 M4 12H4.1 M4 18H4.1',
    GROCERIES:'M3 10H21L19 20H5Z M6 10L10 4 M18 10L14 4 M9 13V17 M15 13V17',
    PHARMACY:'M4 5H20V20H4Z M9 5V3H15V5 M12 9V16 M8.5 12.5H15.5',
@@ -383,7 +387,7 @@ function attachGrip(row,index,name){
   }
 }
 function close(){transferScrollbar?.dispose();transferScrollbar=null;veil.hidden=true;for(let x of root.children) x.inert=false;trigger?.focus()}
-function open(title,{showTitle=true}={}){
+function open(title,{showTitle=true,back}={}){
  transferScrollbar?.dispose();transferScrollbar=null
  if(veil.hidden){trigger=document.activeElement;toast.hidden=true}
  veil.hidden=false
@@ -397,6 +401,10 @@ function open(title,{showTitle=true}={}){
    return
  }
  const head=el(sheet,'div','flex')
+ if(back){
+   const previous=btn(head,'back','',back,'ico sheet-back')
+   previous.setAttribute('aria-label',tr('Назад','Back'))
+ }
  el(head,'strong','wide',title)
  const exit=btn(head,'x','',close,'ico')
  exit.setAttribute('aria-label',tr('Закрыть','Close'))
@@ -477,7 +485,7 @@ function editor(item,parts){
    undo(tr('Изменения сохранены','Changes saved'))
    Object.assign(item,{name:value,group:g,note:note.value.trim()})
    render()
- },'sel')
+ },'text-action save-action')
  if(item)actions.prepend(btn(actions,null,tr('Удалить товар','Delete item'),()=>{
    open(tr('Удалить товар?','Delete item?'))
    el(sheet,'p','setting',[item.name,item.group,item.note].filter(Boolean).join(' · '))
@@ -488,7 +496,7 @@ function editor(item,parts){
      render()
    },'danger')
    btn(sheet,null,tr('Отмена','Cancel'),close)
- },'danger'))
+ },'text-action danger'))
  name.focus()
 }
 function compare(x,y){return x.localeCompare(y,en?'en':'ru',{sensitivity:'base'})}
@@ -693,13 +701,15 @@ function select(x){
  render()
  rows.scrollTop=0
 }
-function listForm(x){
+function listForm(x,draft){
  open(x?tr('Редактировать список','Edit list'):tr('Создать список','New list'))
  const name=el(el(sheet,'label','setting',tr('Название','Name')),'input')
- name.value=x?.name??''
+ name.value=draft?.name??x?.name??''
  const types=tr(['Обычная','Продукты','Аптека','Хозтовары','Одежда'],['General','Groceries','Pharmacy','Household','Clothing'])
- const symbol=choose(tr('Иконка списка','List icon'),icons.map((id,i)=>[id,types[i]]),x?.icon??icons[0])
- const save=btn(sheet,'check',tr('Сохранить','Save'),()=>{
+ const symbol=choose(tr('Иконка списка','List icon'),icons.map((id,i)=>[id,types[i]]),draft?.icon??x?.icon??icons[0])
+ const actions=x?el(sheet,'div','flex edit-actions'):sheet
+ if(x)btn(actions,null,tr('Удалить','Delete'),()=>confirmDelete(x,()=>listForm(x,{name:name.value,icon:symbol.value})),'text-action danger')
+ const save=btn(actions,x?null:'check',tr('Сохранить','Save'),()=>{
    if(!name.value.trim())return
    if(x){x.name=name.value.trim();x.icon=symbol.value;render();q('.title').click()}
    else{
@@ -708,7 +718,7 @@ function listForm(x){
      lists.push(created)
      select(created)
    }
- },x?'sel save-list':'sel')
+ },x?'text-action':'sel')
  save.disabled=!name.value.trim()
  name.oninput=()=>{save.disabled=!name.value.trim()}
 }
@@ -763,6 +773,8 @@ function transferItems(){
  const source=l
  const targets=lists.filter(x=>x!==source)
  const selected=new Set()
+ let itemScroll=0
+ let destination=''
  function showItems(){
    open(title)
    if(!targets.length){
@@ -778,7 +790,10 @@ function transferItems(){
    transferScrollbar=attachScrollThumb(options,thumb)
    const count=el(sheet,'p','setting')
    count.setAttribute('aria-live','polite')
-   const next=btn(sheet,null,tr('Далее','Next'),showTargets,'sel')
+   const next=btn(sheet,null,tr('Далее','Next'),()=>{
+     itemScroll=options.scrollTop
+     showTargets()
+   },'text-action next-action')
    const update=()=>{
      count.textContent=tr('Выбрано: ','Selected: ')+selected.size
      next.disabled=selected.size===0
@@ -800,45 +815,51 @@ function transferItems(){
        }
      }
    }
+   options.scrollTop=itemScroll
    update()
  }
  function showTargets(){
-   open(title)
+   open(title,{back:showItems})
    const target=choose(tr('Выберите целевой список','Choose a destination list'),
-     [['',''],...targets.map((x,i)=>[String(i),x.name])],'')
+     [['',''],...targets.map((x,i)=>[String(i),x.name])],destination)
    function apply(move){
      if(target.value==='')return
-     const destination=targets[Number(target.value)]
-     for(const [from,to] of [[source.a,destination.a],[source.b,destination.b]]){
+     const toList=targets[Number(target.value)]
+     for(const [from,to] of [[source.a,toList.a],[source.b,toList.b]]){
        for(const item of from.filter(item=>selected.has(item.id))){
          const entry=move?item:product(item.name,item.group,item.note)
          to.push(entry)
-         if(to===destination.a && destination.manual)destination.manual.push(entry.id)
+         if(to===toList.a && toList.manual)toList.manual.push(entry.id)
          if(move)removeItem(item)
        }
      }
-     arrange(destination.a,destination.modes[0])
-     arrange(destination.b,destination.modes[1])
+     arrange(toList.a,toList.modes[0])
+     arrange(toList.b,toList.modes[1])
      render()
      close()
    }
-   const copy=btn(sheet,null,tr('Скопировать','Copy'),()=>apply(false))
-   const move=btn(sheet,null,tr('Переместить','Move'),()=>apply(true),'sel')
-   copy.disabled=move.disabled=true
-   target.onchange=()=>{copy.disabled=move.disabled=target.value===''}
-   btn(sheet,null,tr('Назад','Back'),showItems)
+   const actions=el(sheet,'div','flex transfer-actions')
+   const move=btn(actions,null,tr('Переместить','Move'),()=>apply(true),'text-action')
+   const copy=btn(actions,null,tr('Скопировать','Copy'),()=>apply(false),'text-action')
+   target.onchange=()=>{
+     destination=target.value
+     copy.disabled=move.disabled=destination===''
+   }
+   target.onchange()
  }
  showItems()
 }
-function confirmDelete(){
+function confirmDelete(x,cancel){
  open(tr('Удалить список?','Delete list?'))
- el(sheet,'p','setting',l.name+' · '+(l.a.length+l.b.length))
- btn(sheet,null,tr('Удалить','Delete'),()=>{
-   lists.splice(lists.indexOf(l),1)
+ el(sheet,'p','setting',x.name+' · '+(x.a.length+x.b.length))
+ const actions=el(sheet,'div','flex edit-actions')
+ btn(actions,null,tr('Удалить','Delete'),()=>{
+   lists.splice(lists.indexOf(x),1)
    if(!lists.length)lists.push(list(tr('Покупки','Shopping')))
-   select(lists[0])
- },'danger')
- btn(sheet,null,tr('Отмена','Cancel'),close)
+   if(x===l)select(lists[0])
+   else q('.title').click()
+ },'text-action danger')
+ btn(actions,null,tr('Отмена','Cancel'),cancel,'text-action')
 }
 q('.more').onclick=()=>{
  open(tr('Действия списка','List actions'),{showTitle:false})
@@ -862,8 +883,6 @@ q('.more').onclick=()=>{
  group(tr('Товары и группы','Items and groups'))
  btn(sheet,null,tr('Переместить / скопировать товары','Move / copy items'),transferItems)
  btn(sheet,null,tr('Редактировать группы','Edit groups'),editGroups)
- group(tr('Удаление списка','Delete list'))
- btn(sheet,null,tr('Удалить список','Delete list'),confirmDelete,'danger')
  group(tr('Приложение','Application'))
  btn(sheet,null,languageLabel(),()=>optionPanel(languageLabel(),[
    ['system',tr('Как на устройстве','Device language')],['ru',tr('Русский','Russian')],['en',tr('Английский','English')]
@@ -878,7 +897,7 @@ q('.more').onclick=()=>{
    document.documentElement.style.colorScheme=value==='system'?'light dark':value
  }))
  btn(sheet,null,tr('О приложении','About'),()=>{
- open('OutOfMilk v.0.2.0')
+ open('OutOfMilk v.0.4.x')
  el(sheet,'p','setting','Pet-проект - "Список покупок"')
  const url='https://github.com/rustem-berkaliev/OutOfMilk'
  el(sheet,'a','setting',url).href=url

@@ -1,5 +1,7 @@
 package dev.outofmilk.lists
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -10,10 +12,14 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource as str
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import java.text.Collator
 import java.util.Locale
@@ -96,7 +102,14 @@ internal fun ColumnScope.TransferPanel(
     val target = targets.firstOrNull { it.info.id == targetId }
 
     val itemScroll = rememberLazyListState()
-    Heading(str(R.string.transfer_title))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (choosingTarget && !busy) {
+            IconButton(onClick = { choosingTarget = false }) {
+                Icon(painterResource(R.drawable.ic_back), str(R.string.back))
+            }
+        }
+        Heading(str(R.string.transfer_title))
+    }
     if (busy) {
         LinearProgressIndicator(Modifier.fillMaxWidth())
         return
@@ -118,22 +131,36 @@ internal fun ColumnScope.TransferPanel(
         }
         if (error) Text(str(R.string.transfer_error), color = MaterialTheme.colorScheme.error)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(enabled = target != null, modifier = Modifier.weight(1f), onClick = {
-                error = false
-                target?.let { submit(it.info.id, selectedIds, false) { error = true } }
-            }) { Text(str(R.string.copy)) }
-            Button(enabled = target != null, modifier = Modifier.weight(1f), onClick = {
-                error = false
-                target?.let { submit(it.info.id, selectedIds, true) { error = true } }
-            }) { Text(str(R.string.move)) }
+            for (move in listOf(true, false)) {
+                TextButton(
+                    enabled = target != null,
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
+                    onClick = {
+                        error = false
+                        target?.let { submit(it.info.id, selectedIds, move) { error = true } }
+                    }
+                ) {
+                    Text(str(if (move) R.string.move else R.string.copy), textAlign = TextAlign.Center)
+                }
+            }
         }
-        TextButton(onClick = { choosingTarget = false }) { Text(str(R.string.back)) }
     } else {
         val sections = remember(source, locale) {
             listOf(source.section(false, locale = locale), source.section(true, locale = locale))
         }
-        ListWithScrollbar(itemScroll, Modifier.weight(1f, fill = false)) {
-            LazyColumn(state = itemScroll) {
+        val shape = MaterialTheme.shapes.medium
+        val listColor = if (LocalDarkTheme.current) Color(0xff4b3a40) else Color(0xfff6e8e4)
+        ListWithScrollbar(
+            itemScroll,
+            Modifier.weight(1f, fill = false).fillMaxWidth().clip(shape).background(listColor)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+        ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth(),
+                state = itemScroll,
+                contentPadding = PaddingValues(start = 12.dp, end = 16.dp, top = 4.dp, bottom = 4.dp)
+            ) {
                 sections.forEachIndexed { index, products ->
                     item {
                         Text(
@@ -165,9 +192,8 @@ internal fun ColumnScope.TransferPanel(
                 }
             }
         }
-        HorizontalDivider()
         Text(str(R.string.selected_items, selected.size))
-        Button(enabled = selected.isNotEmpty(), modifier = Modifier.align(Alignment.End), onClick = {
+        TextButton(enabled = selected.isNotEmpty(), modifier = Modifier.align(Alignment.End), onClick = {
             choosingTarget = true
             error = false
         }) { Text(str(R.string.next)) }
