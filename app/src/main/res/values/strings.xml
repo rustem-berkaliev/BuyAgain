@@ -74,7 +74,7 @@
     <string name="about">About</string>
     <string name="about_version" translatable="false">%1$s v.%2$s</string>
     <string name="about_description" translatable="false">Pet-проект - \"Список покупок\"</string>
-    <string name="about_repository" translatable="false">https://github.com/rustem-berkaliev/OutOfMilk</string>
+    <string name="about_repository" translatable="false">https://github.com/rustem-berkaliev/BuyAgain</string>
     <string name="confirm_delete_group">Delete “%1$s”? Items will become ungrouped.</string>
     <string name="delete_group">Delete group</string>
     <string name="no_groups">No groups yet</string>
