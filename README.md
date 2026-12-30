@@ -9,8 +9,12 @@ Buy Again — Android приложение для составления спи�
 
 Приложение работает офлайн. Списки хранятся локально на устройстве.
 
-<img src="docs/screenshots/android/Android_Dark.jpg" width="300" alt="Главный экран Buy Again в тёмной теме с секциями Купить и Отмечено">
-<img src="docs/screenshots/android/Android_Light.jpg" width="300" alt="Главный экран Buy Again в светлой теме с секциями Купить и Отмечено">
+<table>
+  <tr>
+    <td><img src="docs/screenshots/android/Android_Dark.jpg" width="300" alt="Главный экран Buy Again в тёмной теме с секциями Купить и Отмечено"></td>
+    <td><img src="docs/screenshots/android/Android_Light.jpg" width="300" alt="Главный экран Buy Again в светлой теме с секциями Купить и Отмечено"></td>
+  </tr>
+</table>
 
 ## Возможности
 
